@@ -63,6 +63,18 @@ source:
   licence: {spdx: CC-BY-4.0, url: ..., attribution: "text to reproduce when you reuse the data", note: optional}
   retrieved: YYYY-MM-DD
 conditions: {material, temperature_C, rate, specimen, machine, ...}   # as reported; null = not reported
+properties:                         # optional scalar properties; each key is a LIST (one item per source)
+  density:             [{value, unit: g/cm3, standard, source, ref, note}]
+  shore_hardness:      [{value, scale: A | "00" | D, unit, standard, source, ref}]
+  stretch_at_break:    [{value, std, min, n, unit: "-", source: dataset, note}]   # lower_bound: true if no specimen broke
+  stress_at_break:     [{value, std, min, n, unit: MPa, measure: nominal, source: dataset}]
+  tensile_strength:    [{value, unit: MPa, standard, source: datasheet, ref}]
+  elongation_at_break: [{value, unit: "%", standard, source, ref}]
+  modulus_100:         [{value, unit: MPa, ...}]     # stress at 100 % elongation
+  tear_strength:       [{value, unit: kN/m, standard, ...}]
+  # source: dataset (computed by us from the raw files) | paper | datasheet (maker's typical value, not the
+  # tested batch); standard: null when the datasheet prints none; values we were unsure of are left out
+property_refs: {ref-id: {title, publisher, url, retrieved}}
 tests:                              # homogeneous quasi-static curves
   - mode: uniaxial | equibiaxial | pure_shear     # compression = uniaxial with stretch < 1
     label: text
