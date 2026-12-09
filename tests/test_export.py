@@ -287,3 +287,29 @@ def test_foam_not_exported_where_unsupported():
     for fmt in ("lsdyna", "febio"):
         with pytest.raises(UnsupportedModel):
             export_card("hyperfoam1", fmt, P["hyperfoam1"])
+
+
+def _comsol_tags(card):
+    return {l.split(" ", 1)[0]: re.match(r"\S+ [-+0-9.eE]+(\[[^\]]*\])?", l).group(1)
+            for l in card.splitlines() if l and not l.startswith("#")}
+
+
+def test_comsol_unit_tags_follow_stress_unit():
+    """Review C1: MPa data must not be tagged [Pa]."""
+    card = export_card("ogden2", "comsol", P["ogden2"], units="MPa (stress), mm, s")
+    tags = _comsol_tags(card)
+    assert tags["mu_og1"] == "[MPa]" and tags["kappa"] == "[MPa]" and tags["alpha_og1"] is None
+    card = export_card("ogden2", "comsol", P["ogden2"], units="kPa")
+    assert _comsol_tags(card)["mu_og1"] == "[kPa]"
+    # unknown unit: no tag is guessed, and the header says so
+    card = export_card("ogden2", "comsol", P["ogden2"])
+    assert all(t is None for t in _comsol_tags(card).values())
+    assert "NO unit tags" in card
+
+
+def test_comsol_library_card_is_tagged_mpa():
+    pytest.importorskip("yaml")
+    from elastocard.library import get_card
+
+    tags = _comsol_tags(get_card("natural-rubber-treloar-1944", "comsol"))
+    assert "[Pa]" not in tags.values() and "[MPa]" in tags.values()

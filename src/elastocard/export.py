@@ -288,14 +288,42 @@ def to_ansys(ci: CardInput, mat: int = 1) -> str:
 
 
 # -------------------------------------------------------------------- COMSOL
-def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> str:
-    """COMSOL parameter file (Parameters > Load from File): ``name value description`` per line."""
-    notes = [f"COMSOL parameter file; values carry [{stress_unit}] / [{time_unit}] unit tags",
-             "select the matching Hyperelastic Material model and type the parameter names into its fields"]
+_STRESS_UNITS = ("GPa", "MPa", "kPa", "Pa", "psi", "ksi", "N/mm^2", "N/m^2")
+
+
+def stress_unit_of(units: str) -> Optional[str]:
+    """The stress unit named at the start of a card's ``units`` text (``"MPa (stress), mm, s"`` -> ``"MPa"``),
+    or None if it does not start with a known unit."""
+    import re
+
+    m = re.match(r"\s*(GPa|MPa|kPa|Pa|psi|ksi|N/mm\^?2|N/m\^?2)\b", units or "")
+    if not m:
+        return None
+    u = m.group(1).replace("N/mm2", "N/mm^2").replace("N/m2", "N/m^2")
+    return u
+
+
+def to_comsol(ci: CardInput) -> str:
+    """COMSOL parameter file (Parameters > Load from File): ``name value description`` per line.
+
+    Moduli carry the unit tag of the card's stress unit (from ``units``); if that unit is not
+    known, no tags are written (COMSOL would then read the values in its model unit system)."""
+    import re
+
+    stress_unit = stress_unit_of(ci.units)
+    time_unit = "s" if re.search(r"(^|[\s,(])(s|seconds?)\b", ci.units or "") else None
+    if stress_unit:
+        notes = [f"COMSOL parameter file; moduli carry [{stress_unit}] unit tags"
+                 + (f", times [{time_unit}]" if time_unit else "")]
+    else:
+        notes = ["COMSOL parameter file with NO unit tags: the stress unit of the data is not known. COMSOL reads "
+                 "untagged values in the model's unit system (SI: Pa); add the right tags, e.g. 0.5[MPa], before use"]
+    notes.append("select the matching Hyperelastic Material model and type the parameter names into its fields")
     ci, conv = _as_long_term(ci)
     notes += conv
     p = ci.params
-    u = f"[{stress_unit}]"
+    u = f"[{stress_unit}]" if stress_unit else ""
+    tu = f"[{time_unit}]" if time_unit else ""
     rows = []
     n = ci.model
     if n == "neo_hookean":
@@ -341,7 +369,7 @@ def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> s
                      "Relaxation time")
         for i, (g, t) in enumerate(zip(ci.prony.g, ci.prony.tau), 1):
             rows.append((f"beta_ve{i}", g / gi, "", f"Maxwell branch {i} energy factor G_m/G_inf"))
-            rows.append((f"tau_ve{i}", t, f"[{time_unit}]", f"Maxwell branch {i} relaxation time"))
+            rows.append((f"tau_ve{i}", t, tu, f"Maxwell branch {i} relaxation time"))
     txt = _header(ci, "comsol", "#", notes)
     for name, val, unit, desc in rows:
         txt += f"{name} {_fmt(val)}{unit} \"{desc}\"\n"
