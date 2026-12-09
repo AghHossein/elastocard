@@ -74,6 +74,26 @@ DATASHEETS = {
                                   "publisher": "NinjaTek (Fenner Precision Polymers)",
                                   "url": "https://ninjatek.com/wp-content/uploads/Cheetah-TDS.pdf",
                                   "retrieved": RETRIEVED}}),
+    "Filaflex 60A": (
+        {"density": [{"value": 1.07, "unit": "g/cm3", "standard": "ISO 1183", "source": "datasheet",
+                      "ref": "recreus-filaflex-60a-tds", "note": "1070 kg/m3 as printed"}],
+         "shore_hardness": [{"value": 63, "scale": "A", "unit": "Shore A", "standard": "ISO 7619-1 (3 s)",
+                             "source": "datasheet", "ref": "recreus-filaflex-60a-tds",
+                             "note": "value in the TDS table; the product is sold as 60A"}],
+         "tensile_strength": [{"value": 26.0, "unit": "MPa", "standard": "DIN 53504-S2", "source": "datasheet",
+                               "ref": "recreus-filaflex-60a-tds"}],
+         "elongation_at_break": [{"value": 950, "unit": "%", "standard": "DIN 53504-S2", "source": "datasheet",
+                                  "ref": "recreus-filaflex-60a-tds"}],
+         "modulus_100": [{"value": 2.5, "unit": "MPa", "standard": "DIN 53504-S2", "source": "datasheet",
+                          "ref": "recreus-filaflex-60a-tds", "note": "stress at 100 % elongation"}],
+         "tear_strength": [{"value": 40.0, "unit": "kN/m", "standard": "ISO 34-1", "source": "datasheet",
+                            "ref": "recreus-filaflex-60a-tds", "note": "40 N/mm as printed"}]},
+        {"recreus-filaflex-60a-tds": {"title": "Filaflex 60A technical data sheet (TDS 2025)",
+                                      "publisher": "Recreus Industries",
+                                      "url": "https://drive.google.com/drive/folders/1FxJYz7wXsoMDsXdjG4lEtX2ZN1MPQXGA",
+                                      "note": "linked as 'Download TDS & MSDS' from "
+                                              "https://recreus.com/en/products/filaflex-60a",
+                                      "retrieved": RETRIEVED}}),
 }
 
 # entry id -> datasheet product (only unfilled, as-supplied materials)
@@ -82,6 +102,7 @@ PRODUCT = {
     "ecoflex-00-50-roels2025": "Ecoflex 00-50", "dragon-skin-20-roels2025": "Dragon Skin 20",
     "dragon-skin-30-roels2025": "Dragon Skin 30", "mold-star-30-roels2025": "Mold Star 30",
     "mold-max-14nv-roels2025": "Mold Max 14NV", "ninjatek-cheetah-roels2025": "Cheetah",
+    "filaflex-60a-roels2025": "Filaflex 60A",
     "ecoflex-00-10-clemente2024": "Ecoflex 00-10", "ecoflex-00-20-clemente2024": "Ecoflex 00-20",
     "ecoflex-00-30-clemente2024": "Ecoflex 00-30", "ecoflex-00-45-clemente2024": "Ecoflex 00-45",
     "ecoflex-00-50-clemente2024": "Ecoflex 00-50", "dragon-skin-10-clemente2024": "Dragon Skin 10",
