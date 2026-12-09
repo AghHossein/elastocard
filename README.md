@@ -93,6 +93,6 @@ If you have Abaqus, LS-DYNA or FEBio, running `elastocard export <format> --entr
 v0.1: fitting, Prony series, Drucker stability, per-mode errors, CSV input, exporters for six codes, CalculiX checks, the library with fitted cards, and the MCP server all work. Not in v0.1: compressible foams (hyperfoam), anisotropy, Mullins effect. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence and citation
-Code: Apache-2.0. Library data: CC BY 4.0, from the original authors; each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.
+Code: Apache-2.0. Library data: from the original authors under their licences (CC BY 4.0; the NIST foam entry under the NIST data licence, public domain in the US); each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.
 
 <!-- mcp-name: io.github.AghHossein/elastocard -->

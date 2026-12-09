@@ -11,3 +11,4 @@ dist/
 *.xplt
 *.log
 checks_out/
+examples/out/
