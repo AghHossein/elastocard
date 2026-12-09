@@ -79,7 +79,8 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
     """Fit a hyperelastic model to the user's stress-strain test curves.
 
     ``curves``: list of {"mode": "uniaxial" | "equibiaxial" | "pure_shear", "stretch": [...] or
-    "strain": [...] (engineering strain), "stress": [...] (nominal stress, any unit; negative in compression)}.
+    "strain": [...] (engineering strain), "stress": [...] (nominal stress, any unit; negative in compression), optional "stress_measure": "nominal" |
+    "true" (true is converted with P = sigma/lambda), optional "stress_unit": "MPa" etc. (plausibility check)}.
     Compression is "uniaxial" with stretch < 1. ``model``: one of neo_hookean, mooney_rivlin2, mooney_rivlin3,
     mooney_rivlin5, yeoh, ogden1, ogden2, ogden3, arruda_boyce, gent, or "auto" to fit all and return the
     best Drucker-stable one plus a ranking. ``error``: "absolute" (relative to each curve's maximum; robust)
@@ -88,10 +89,11 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
     """
     cs = []
     for c in curves:
+        extra = {k: c[k] for k in ("stress_measure", "stress_unit") if k in c}
         if "stretch" in c:
-            cs.append(TestCurve(c["mode"], c["stretch"], c["stress"], c.get("label", "")))
+            cs.append(TestCurve(c["mode"], c["stretch"], c["stress"], c.get("label", ""), **extra))
         elif "strain" in c:
-            cs.append(TestCurve.from_strain(c["mode"], c["strain"], c["stress"], c.get("label", "")))
+            cs.append(TestCurve.from_strain(c["mode"], c["strain"], c["stress"], c.get("label", ""), **extra))
         else:
             return {"error": "each curve needs 'stretch' or 'strain'"}
     if model != "auto":

@@ -16,7 +16,8 @@ def _curves(args):
         if ":" not in spec or spec.split(":", 1)[0] not in ("uniaxial", "equibiaxial", "pure_shear"):
             sys.exit(f"data must be MODE:file.csv with MODE in uniaxial/equibiaxial/pure_shear, got {spec}")
         mode, path = spec.split(":", 1)
-        out.append(load_csv(path, mode, x=args.x, stress_scale=args.stress_scale))
+        out.append(load_csv(path, mode, x=args.x, stress_scale=args.stress_scale,
+                            stress_measure=args.stress, stress_unit=args.stress_unit))
     return out
 
 
@@ -26,7 +27,11 @@ def main(argv=None):
     f = sub.add_parser("fit", help="fit a hyperelastic model to test curves")
     f.add_argument("data", nargs="+", help="MODE:file.csv (columns: stretch or strain, nominal stress)")
     f.add_argument("-m", "--model", default="all", help="model name or 'all'")
-    f.add_argument("--x", default="stretch", choices=["stretch", "strain"])
+    f.add_argument("--x", default=None, choices=["stretch", "strain", "percent_strain"],
+                   help="first column (default: from the CSV header, else stretch)")
+    f.add_argument("--stress", default=None, choices=["nominal", "true"],
+                   help="stress measure (default: from the header, else nominal); true -> P = sigma/lambda")
+    f.add_argument("--stress-unit", default=None, help="e.g. MPa, kPa: enables the modulus plausibility check")
     f.add_argument("--stress-scale", type=float, default=1.0)
     f.add_argument("--error", default="relative", choices=["relative", "absolute"])
     f.add_argument("--json", action="store_true")

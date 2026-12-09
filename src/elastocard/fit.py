@@ -66,29 +66,87 @@ def ill_conditioning(model: Model, p) -> str | None:
 
 @dataclass
 class TestCurve:
+    """One measured curve. ``stretch`` = 1 + engineering strain.
+
+    ``stress_measure``: ``"nominal"`` (force / undeformed area, the default) or ``"true"`` (Cauchy);
+    true stress is converted to nominal with P = sigma / lambda, exact for an incompressible
+    material in all three modes. ``stress_unit`` (optional, e.g. ``"MPa"``) enables a plausibility
+    check of the small-strain modulus. Plausibility problems are raised (clear mistakes) or
+    collected in ``warnings`` (suspicious data), which :func:`fit` passes on.
+    """
+
     __test__ = False  # not a pytest test class
-    """One measured curve. ``stretch`` = 1 + engineering strain."""
 
     mode: str
     stretch: np.ndarray
     stress: np.ndarray  # nominal stress, any consistent unit
     label: str = ""
+    stress_measure: str = "nominal"
+    stress_unit: str | None = None
+    warnings: List[str] = field(default_factory=list, compare=False)
 
     def __post_init__(self):
         if self.mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}, got '{self.mode}'")
         self.stretch = np.asarray(self.stretch, dtype=float).ravel()
         self.stress = np.asarray(self.stress, dtype=float).ravel()
+        name = f"curve '{self.label}'" if self.label else f"{self.mode} curve"
         if self.stretch.shape != self.stress.shape:
-            raise ValueError("stretch and stress must have the same length")
+            raise ValueError(f"{name}: stretch and stress must have the same length")
+        if not (np.all(np.isfinite(self.stretch)) and np.all(np.isfinite(self.stress))):
+            raise ValueError(f"{name}: stretch and stress must be finite numbers (NaN or inf found)")
         if np.any(self.stretch <= 0):
-            raise ValueError("stretches must be positive (did you pass strain? use TestCurve.from_strain)")
-        keep = np.abs(self.stretch - 1.0) > 1e-12  # the origin carries no information
+            raise ValueError(f"{name}: stretches must be positive (did you pass strain? use TestCurve.from_strain)")
+        if np.max(self.stretch) > 20:
+            raise ValueError(f"{name}: stretch up to {np.max(self.stretch):g} - is this percent strain? Stretch = "
+                             "1 + strain, with strain as a fraction (150 % -> 2.5)")
+        if self.stress_measure == "true":
+            self.stress = self.stress / self.stretch
+            self.warnings.append(f"{name}: true stress converted to nominal, P = sigma / lambda (exact only if "
+                                 "incompressible)")
+        elif self.stress_measure != "nominal":
+            raise ValueError(f"{name}: stress_measure must be 'nominal' or 'true'")
+        at1 = np.abs(self.stretch - 1.0) <= 1e-12
+        smax = np.max(np.abs(self.stress)) if self.stress.size else 0.0
+        if at1.any() and smax > 0 and np.max(np.abs(self.stress[at1])) > 0.05 * smax:
+            self.warnings.append(f"{name}: stress {np.max(np.abs(self.stress[at1])):.3g} at stretch 1 (preload or "
+                                 "offset?) - the point is ignored; subtract the offset if it is real")
+        keep = ~at1  # the origin carries no information
         self.stretch, self.stress = self.stretch[keep], self.stress[keep]
+        if self.stress.size == 0:
+            raise ValueError(f"{name}: no data points away from stretch 1")
+        smax = np.max(np.abs(self.stress))
+        if smax == 0:
+            raise ValueError(f"{name}: all stresses are zero")
+        # sign: nominal stress has the sign of (stretch - 1) in all three modes
+        big = np.abs(self.stress) > 0.02 * smax
+        wrong = big & (np.sign(self.stress) != np.sign(self.stretch - 1.0))
+        if wrong.sum() > 0.5 * big.sum():
+            raise ValueError(f"{name}: {wrong.sum()} of {big.sum()} points have stress of the wrong sign (tension "
+                             "positive, compression negative, stretch < 1 in compression). Give compression stress "
+                             "as a negative number, or strain/stretch below 1")
+        if wrong.any():
+            self.warnings.append(f"{name}: {wrong.sum()} point(s) with stress of the wrong sign for their stretch "
+                                 f"(e.g. stretch {self.stretch[wrong][0]:.4g}, stress {self.stress[wrong][0]:.4g})")
+        if self.stress_unit:
+            E = self.small_strain_modulus()
+            scale = {"pa": 1e-6, "kpa": 1e-3, "mpa": 1.0, "gpa": 1e3, "psi": 6.894757e-3,
+                     "ksi": 6.894757}.get(self.stress_unit.lower())
+            if scale is None:
+                self.warnings.append(f"{name}: unknown stress unit '{self.stress_unit}', modulus not checked")
+            elif not 1e-4 <= abs(E) * scale <= 1e3:
+                self.warnings.append(f"{name}: small-strain modulus about {abs(E) * scale:.3g} MPa, outside the "
+                                     "plausible 1e-4 ... 1e3 MPa for elastomers, gels and foams - check the units")
+
+    def small_strain_modulus(self) -> float:
+        """Rough small-strain modulus dP/dlambda from the (up to 3) points closest to stretch 1."""
+        k = np.argsort(np.abs(self.stretch - 1.0))[:3]
+        e = self.stretch[k] - 1.0
+        return float(np.sum(e * self.stress[k]) / np.sum(e**2))
 
     @classmethod
-    def from_strain(cls, mode, strain, stress, label=""):
-        return cls(mode, 1.0 + np.asarray(strain, dtype=float), stress, label)
+    def from_strain(cls, mode, strain, stress, label="", **kw):
+        return cls(mode, 1.0 + np.asarray(strain, dtype=float), stress, label, **kw)
 
 
 @dataclass
@@ -260,6 +318,22 @@ def _errors(model, p, curves, error, floor) -> List[ModeError]:
     return out
 
 
+def data_warnings(curves) -> List[str]:
+    """Plausibility warnings of the data set: each curve's own, plus small-strain moduli of different
+    curves that disagree by more than 30x (mixed units, e.g. kPa and MPa)."""
+    out = []
+    for c in curves:
+        out += [w for w in c.warnings if w not in out]
+    E = [(c.label or c.mode, abs(c.small_strain_modulus())) for c in curves]
+    E = [(n, e) for n, e in E if e > 0]
+    if len(E) > 1:
+        lo, hi = min(E, key=lambda t: t[1]), max(E, key=lambda t: t[1])
+        if hi[1] > 30 * lo[1]:
+            out.append(f"small-strain stiffness of '{hi[0]}' is {hi[1] / lo[1]:.0f}x that of '{lo[0]}': mixed "
+                       "stress units or strain definitions?")
+    return out
+
+
 def _stable_on_data(model, p, curves) -> bool:
     for c in curves:
         lo, hi = float(np.min(c.stretch)), float(np.max(c.stretch))
@@ -288,6 +362,9 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
     lin, shp = _split(m)
     fixed = dict(fixed or {})
     pre_warnings = []
+    if m.compressible and any(c.stress_measure == "true" for c in curves):
+        raise ValueError("true stress cannot be converted to nominal for a compressible (foam) fit without the "
+                         "lateral strain; give nominal stress (force / undeformed area)")
     if m.compressible and "nu" not in fixed and len({c.mode for c in curves}) < 2:
         fixed["nu"] = 0.0
         pre_warnings.append("data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed "
@@ -379,7 +456,7 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         if all(abs(c - c2) > 1e-8 * max(c, c2) + 1e-30 for c2, _ in uniq):
             uniq.append((c, p))
 
-    warnings = list(pre_warnings)
+    warnings = list(pre_warnings) + data_warnings(curves)
     k_chosen = 0
     if prefer_stable:
         for k, (c, p) in enumerate(uniq):
@@ -421,11 +498,16 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         if hi < 1.5 and lo > 0.8:
             warnings.append(f"{mode} data only reach stretch {hi:.3g}: large-strain behaviour is extrapolated")
 
+    errs = _errors(m, p, curves, error, floor)
+    worst = max(errs, key=lambda e: e.rms_rel)
+    if worst.rms_rel > 0.20:
+        warnings.append(f"poor fit: rms error {100 * worst.rms_rel:.0f} % on {worst.mode} - wrong model, mixed "
+                        "units, or a sign / strain-definition mistake in the data?")
     alts = [{"cost": c, "params": m.as_dict(q)} for c, q in uniq[:5]]
     return FitResult(
         model=m.name,
         params=m.as_dict(p),
-        errors=_errors(m, p, curves, error, floor),
+        errors=errs,
         stability=stab,
         warnings=warnings,
         modes_fitted=modes,
