@@ -205,3 +205,16 @@ def test_prony_cards():
     assert c10 == pytest.approx(0.25 / pr.g_inf, rel=1e-8)
     with pytest.raises(UnsupportedModel):
         export_card("mooney_rivlin2", "calculix", P["mooney_rivlin2"], prony=pr)
+
+
+def test_basis_conversion_consistent():
+    """Abaqus (instantaneous moduli) and COMSOL (long-term moduli) cards agree for both bases."""
+    t = np.logspace(-2, 2, 40)
+    pr = fit_prony(t, 0.5 + 0.3 * np.exp(-t / 0.1) + 0.2 * np.exp(-t / 10))
+    for basis, lt in (("long_term", 0.25), ("instantaneous", 0.25 * pr.g_inf)):
+        ab = export_card("mooney_rivlin2", "abaqus", P["mooney_rivlin2"], prony=pr, basis=basis)
+        co = export_card("mooney_rivlin2", "comsol", P["mooney_rivlin2"], prony=pr, basis=basis)
+        c10_ab = float(ab.split("*HYPERELASTIC, MOONEY-RIVLIN\n")[1].split(",")[0])
+        c10_co = float(re.search(r"^C10 ([-+0-9.eE]+)", co, re.M).group(1))
+        assert c10_co == pytest.approx(lt, rel=1e-8)
+        assert c10_ab == pytest.approx(lt / pr.g_inf, rel=1e-8)

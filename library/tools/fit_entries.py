@@ -1,0 +1,160 @@
+"""Fit every library entry and write the ``cards`` block of its YAML file.
+
+    python library/tools/fit_entries.py [--only ID ...]
+
+Policy (v0.1):
+* incompressible entries: fit the candidate models jointly to all test curves of
+  the entry, error normalized by each curve's maximum stress (``error="absolute"``:
+  robust to the noisy small-strain points of the measured curves);
+  ``recommended``: among fits Drucker-stable over the data range, those stable in
+  all three modes over 0.1 <= lambda <= 10 are preferred if their error is within
+  25 % (or 1 percentage point) of the best; then the model with fewer parameters
+  within 10 % (or 0.5 point) of the best of that group; ill-conditioned fits
+  (cancelling moduli) are never recommended;
+* entries listed in SEPARATE: tension and compression are fitted separately
+  (``subsets``), with the small-strain modulus mismatch reported; no joint card;
+* compressible entries (foams): no card, status "v0.2";
+* entries with relaxation data: a Prony series is fitted to the relaxation
+  curve normalized by its first point.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import sys
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from build_entries import dump  # noqa: E402
+
+import elastocard  # noqa: E402
+from elastocard import fit, fit_prony  # noqa: E402
+from elastocard.fit import TestCurve  # noqa: E402
+
+CANDIDATES = ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden1", "ogden2", "ogden3", "arruda_boyce", "gent"]
+CANDIDATES_A = CANDIDATES[:2] + ["mooney_rivlin5"] + CANDIDATES[2:]
+SEPARATE = {"ecoflex-00-10-clemente2024": "tension strain likely inflated (crosshead-based); tension and "
+                                          "compression give inconsistent moduli"}
+ERROR = "absolute"
+NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A}
+
+
+def r(x, n=6):
+    return float(f"{x:.{n}g}")
+
+
+def model_block(res):
+    st = res.stability.to_dict()
+    return {
+        "params": {k: r(v, 8) for k, v in res.params.items()},
+        "mu0": r(res.shear_modulus),
+        "errors": [{"curve": e.mode, "n": e.n, "rms_rel": r(e.rms_rel, 4), "max_rel": r(e.max_rel, 4),
+                    "r2": r(e.r2, 6)} for e in res.errors],
+        "drucker": {m: {"stable_range": [r(v["stable_range"][0], 4), r(v["stable_range"][1], 4)],
+                        "fully_stable": v["fully_stable"]} for m, v in st["modes"].items()},
+        "warnings": res.warnings,
+    }
+
+
+def mean_rms(res):
+    return float(np.sqrt(np.mean([e.rms_rel**2 for e in res.errors])))
+
+
+def fit_set(curves, models):
+    out, scores = {}, {}
+    for m in models:
+        try:
+            res = fit(curves, m, error=ERROR)
+        except Exception as ex:  # keep going, record failure
+            out[m] = {"error": str(ex)}
+            continue
+        out[m] = model_block(res)
+        excluded = any(("no candidate is Drucker-stable" in w) or ("ill-conditioned" in w) for w in res.warnings)
+        if not excluded:
+            scores[m] = (mean_rms(res), res.stability.stable)
+    rec = None
+    if scores:
+        best = min(v[0] for v in scores.values())
+        pool = [m for m, (e, st) in scores.items() if st and e <= max(1.25 * best, best + 0.01)] or list(scores)
+        best_pool = min(scores[m][0] for m in pool)
+        ok = [m for m in pool if scores[m][0] <= max(1.10 * best_pool, best_pool + 0.005)]
+        rec = min(ok, key=lambda m: (NPARAM[m], scores[m][0]))
+    return out, rec
+
+
+def small_strain_modulus(c: TestCurve):
+    """E from the points with |strain| <= 5 % (least squares through the origin, nominal stress)."""
+    e = c.stretch - 1.0
+    k = np.abs(e) <= 0.05
+    if k.sum() < 2:
+        k = np.argsort(np.abs(e))[:3]
+    return float(np.sum(e[k] * c.stress[k]) / np.sum(e[k] ** 2))
+
+
+def cards_for(entry):
+    eid = entry["id"]
+    base = {"fitted_with": f"elastocard {elastocard.__version__}", "date": dt.date.today().isoformat(),
+            "error_measure": "rms and max of (model - data) / max|data of the curve|; each curve weighted equally",
+            "convention": "Abaqus/CalculiX (export converts per code)", "stress_unit": "MPa"}
+    if entry.get("compressible"):
+        return dict(base, status="v0.2: needs a compressible (hyperfoam-type) model, not in v0.1", models={},
+                    recommended=None)
+    curves = [TestCurve(t["mode"], t["stretch"], t["stress"], t["label"]) for t in entry["tests"]]
+    models = CANDIDATES_A if entry["grade"] == "A" else CANDIDATES
+    cards = dict(base)
+    if eid in SEPARATE:
+        subsets, notes = {}, []
+        Es = {}
+        for name, key in (("tension", "tension"), ("compression", "compression")):
+            cs = [c for c in curves if key in c.label.lower()]
+            ms, rec = fit_set(cs, models)
+            subsets[name] = {"curves": [c.label for c in cs], "models": ms, "recommended": rec}
+            Es[name] = small_strain_modulus(cs[0])
+        ratio = Es["compression"] / Es["tension"]
+        notes.append(f"small-strain modulus (|strain| <= 5 %): tension {Es['tension']:.4g} MPa, compression "
+                     f"{Es['compression']:.4g} MPa, ratio {ratio:.3g}")
+        notes.append(SEPARATE[eid])
+        cards.update(status="separate tension / compression fits only; no joint card (inconsistent data)",
+                     recommended=None, models={}, subsets=subsets, notes=notes)
+        return cards
+    ms, rec = fit_set(curves, models)
+    cards.update(status="fitted", recommended=rec, models=ms)
+    if entry["grade"] != "A":
+        cards["notes"] = ["uniaxial data only: stability in equibiaxial / pure shear is reported but not "
+                          "constrained by data"]
+    if entry.get("relaxation"):
+        rx = entry["relaxation"][0]
+        t = np.asarray(rx["time"], float)
+        s = np.asarray(rx["stress"], float)
+        pr = fit_prony(t, s / s[0], per_decade=1.0)
+        cards["prony"] = {"g": [r(g) for g in pr.g], "tau": [r(x) for x in pr.tau], "g_inf": r(pr.g_inf),
+                          "G0": 1.0, "rms_rel": r(pr.rms_rel, 4), "max_rel": r(pr.max_rel, 4),
+                          "basis": "instantaneous",
+                          "source_curve": rx["label"],
+                          "note": f"fitted on {t.min():g}-{t.max():g} {rx.get('time_unit', 's')} only; "
+                                  "the hyperelastic fit is from the loading ramp and is treated as the "
+                                  "instantaneous response (approximation)"}
+    return cards
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dir", default=str(HERE.parent))
+    ap.add_argument("--only", nargs="*")
+    a = ap.parse_args()
+    for p in sorted(Path(a.dir).glob("*.yaml")):
+        e = yaml.safe_load(p.read_text(encoding="utf-8"))
+        if a.only and e["id"] not in a.only:
+            continue
+        e["cards"] = cards_for(e)
+        dump(e, a.dir)
+        c = e["cards"]
+        print(f"{e['id']:32s} {c['status'][:40]:40s} recommended={c.get('recommended')}")
+
+
+if __name__ == "__main__":
+    main()

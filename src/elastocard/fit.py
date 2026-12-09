@@ -15,7 +15,8 @@ Method
 * Ogden, Arruda-Boyce and Gent are separable (linear in the moduli for fixed
   shape parameters alpha_i, lambda_m, J_m). They are solved by variable
   projection over the shape parameters from a grid of starts, then polished
-  jointly. Ogden exponents keep the sign of their start (alpha = 0 is excluded).
+  jointly. Ogden exponents keep the sign of their start, 0.2 <= |alpha| <= 30.
+  Fits whose moduli cancel (max |mu_i| > 100 mu0) are discarded when others exist.
 * Among the candidates, the best one that is Drucker-stable over the stretch
   range of each curve (in that curve's mode) is returned when ``prefer_stable``;
   otherwise the best one, with a warning.
@@ -31,6 +32,9 @@ from scipy.optimize import least_squares
 
 from .models import MODES, Model, get_model, nominal_stress
 from .stability import StabilityReport, check_stability
+
+ALPHA_MIN, ALPHA_MAX = 0.2, 30.0  # bounds on |alpha_i| of Ogden terms
+MAX_MODULUS_RATIO = 100.0  # fits with max |mu_i| > ratio * mu0 are treated as ill-conditioned
 
 
 @dataclass
@@ -194,8 +198,8 @@ def _I1(c: TestCurve):
 
 def _shape_bounds(model, s0, curves):
     if model.kind == "ogden":
-        lo = np.where(s0 > 0, 0.05, -50.0)
-        hi = np.where(s0 > 0, 50.0, -0.05)
+        lo = np.where(s0 > 0, ALPHA_MIN, -ALPHA_MAX)
+        hi = np.where(s0 > 0, ALPHA_MAX, -ALPHA_MIN)
         return lo, hi
     if model.name == "arruda_boyce":
         return np.array([1.0001]), np.array([1e3])
@@ -295,28 +299,39 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         if not np.all(np.isfinite(r)):
             continue
         scored.append((float(r @ r), p))
+    # drop ill-conditioned fits (moduli that cancel each other: |mu_i| >> |mu0|)
+    if not m.linear:
+        lin_idx, _ = _split(m)
+
+        def well_conditioned(p):
+            mu0 = abs(m.shear_modulus(p))
+            return mu0 > 0 and np.max(np.abs(p[lin_idx])) <= MAX_MODULUS_RATIO * mu0
+
+        good = [t for t in scored if well_conditioned(t[1])]
+        scored = good or scored
     if not scored:
         raise RuntimeError("no finite fit found")
     scored.sort(key=lambda t: t[0])
     # de-duplicate
     uniq = []
     for c, p in scored:
-        if all(abs(c - c2) > 1e-10 * max(1.0, c) for c2, _ in uniq):
+        if all(abs(c - c2) > 1e-8 * max(c, c2) + 1e-30 for c2, _ in uniq):
             uniq.append((c, p))
 
     warnings = []
-    chosen = uniq[0]
+    k_chosen = 0
     if prefer_stable:
-        for c, p in uniq:
+        for k, (c, p) in enumerate(uniq):
             if _stable_on_data(m, p, curves):
-                chosen = (c, p)
+                k_chosen = k
                 break
         else:
             warnings.append("no candidate is Drucker-stable over the stretch range of the data")
-        if chosen is not uniq[0]:
+        if k_chosen > 0:
             warnings.append(
                 f"best unconstrained candidate was Drucker-unstable on the data range; a stable one with "
-                f"cost {chosen[0]:.3g} (vs {uniq[0][0]:.3g}) was chosen")
+                f"cost {uniq[k_chosen][0]:.3g} (vs {uniq[0][0]:.3g}) was chosen")
+    chosen = uniq[k_chosen]
     p = chosen[1]
 
     stab = check_stability(m, p, lam_min=lam_check[0], lam_max=lam_check[1])
@@ -327,6 +342,13 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
     if not stab.stable:
         warnings.append("not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); "
                         "keep simulations inside the stable range")
+    if not m.linear:
+        lin_idx, _ = _split(m)
+        mu0 = abs(m.shear_modulus(p))
+        ratio = np.max(np.abs(p[lin_idx])) / mu0 if mu0 > 0 else np.inf
+        if ratio > MAX_MODULUS_RATIO:
+            warnings.append(f"ill-conditioned fit: moduli cancel each other (max |modulus| = {ratio:.3g} x mu0); "
+                            "prefer a model with fewer terms")
     if m.shear_modulus(p) <= 0:
         warnings.append("initial shear modulus is not positive")
     rng = {}

@@ -60,4 +60,314 @@ caveats:
 - Single specimen per mode; no scatter information.
 - Values are commonly digitised/tabulated versions of the 1944 data; small differences between published tabulations
   exist.
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden3
+  models:
+    neo_hookean:
+      params:
+        C10: 0.1987389
+      mu0: 0.397478
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.1271
+        max_rel: 0.3599
+        r2: 0.803691
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.1076
+        max_rel: 0.2781
+        r2: 0.875403
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.0931
+        max_rel: 0.1515
+        r2: 0.912252
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    mooney_rivlin2:
+      params:
+        C10: 0.18292915
+        C01: 0.0039896943
+      mu0: 0.373838
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.1423
+        max_rel: 0.409
+        r2: 0.75364
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.02377
+        max_rel: 0.0486
+        r2: 0.993918
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.05719
+        max_rel: 0.09997
+        r2: 0.966894
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    mooney_rivlin5:
+      params:
+        C10: 0.12503816
+        C01: 0.021453005
+        C20: 0.0017048626
+        C11: -0.0010063294
+        C02: 4.7466396e-05
+      mu0: 0.292982
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.04267
+        max_rel: 0.09952
+        r2: 0.97786
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.03071
+        max_rel: 0.04525
+        r2: 0.989848
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.02603
+        max_rel: 0.04744
+        r2: 0.993142
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 5.61]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4227, 3.837]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1828, 5.47]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    yeoh:
+      params:
+        C10: 0.16923738
+        C20: -0.00041329231
+        C30: 2.575885e-05
+      mu0: 0.338475
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.03781
+        max_rel: 0.06711
+        r2: 0.982619
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.07003
+        max_rel: 0.1196
+        r2: 0.947209
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.02835
+        max_rel: 0.0532
+        r2: 0.991862
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    ogden1:
+      params:
+        mu1: 0.28856136
+        alpha1: 2.3245847
+      mu0: 0.288561
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.08825
+        max_rel: 0.2382
+        r2: 0.905285
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.1177
+        max_rel: 0.2679
+        r2: 0.850933
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.09114
+        max_rel: 0.1636
+        r2: 0.915903
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    ogden2:
+      params:
+        mu1: 0.29031005
+        alpha1: -0.55959159
+        mu2: 0.040683171
+        alpha2: 3.6105214
+      mu0: 0.330993
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.03331
+        max_rel: 0.07084
+        r2: 0.986509
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.04459
+        max_rel: 0.08212
+        r2: 0.978598
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.03804
+        max_rel: 0.05776
+        r2: 0.985351
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    ogden3:
+      params:
+        mu1: 0.0084354433
+        alpha1: -2.1100559
+        mu2: 0.37154161
+        alpha2: 1.6508013
+        mu3: 0.00060715653
+        alpha3: 5.7874027
+      mu0: 0.380584
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.0139
+        max_rel: 0.02851
+        r2: 0.997651
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.00771
+        max_rel: 0.01567
+        r2: 0.99936
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.008512
+        max_rel: 0.01988
+        r2: 0.999266
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    arruda_boyce:
+      params:
+        mu: 0.29561695
+        lambda_m: 4.936855
+      mu0: 0.303188
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.03695
+        max_rel: 0.0666
+        r2: 0.9834
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.0713
+        max_rel: 0.1206
+        r2: 0.945276
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.04054
+        max_rel: 0.07399
+        r2: 0.983364
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings: []
+    gent:
+      params:
+        mu: 0.29780185
+        Jm: 95.337325
+      mu0: 0.297802
+      errors:
+      - curve: uniaxial (Treloar 1944 uniaxial)
+        n: 13
+        rms_rel: 0.03681
+        max_rel: 0.06577
+        r2: 0.983518
+      - curve: equibiaxial (Treloar 1944 equibiaxial)
+        n: 13
+        rms_rel: 0.07171
+        max_rel: 0.122
+        r2: 0.944638
+      - curve: pure_shear (Treloar 1944 pure_shear)
+        n: 13
+        rms_rel: 0.04321
+        max_rel: 0.07849
+        r2: 0.981097
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 9.886]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3184, 6.998]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1014, 9.863]
+          fully_stable: false
+      warnings:
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range

@@ -69,4 +69,241 @@ caveats:
 - Stress is relative to the 0.5 N preloaded state (about 5 kPa already applied).
 - 'Hydrogels lose water and are poroelastic: the relaxation mixes viscoelastic and poroelastic (drainage) effects.'
 - 'Small strain range: the card describes moderate compression only.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden1
+  models:
+    neo_hookean:
+      params:
+        C10: 0.017091646
+      mu0: 0.0341833
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.04187
+        max_rel: 0.09796
+        r2: 0.979189
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    mooney_rivlin2:
+      params:
+        C10: -0.019773662
+        C01: 0.031653314
+      mu0: 0.0237593
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.002014
+        max_rel: 0.00377
+        r2: 0.999952
+      drucker:
+        uniaxial:
+          stable_range: [0.7907, 1.271]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.8872, 1.125]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.8147, 1.227]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    yeoh:
+      params:
+        C10: 0.013304368
+        C20: 0.033327687
+        C30: -0.050438577
+      mu0: 0.0266087
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.001424
+        max_rel: 0.002633
+        r2: 0.999976
+      drucker:
+        uniaxial:
+          stable_range: [0.7129, 1.365]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.857, 1.183]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7568, 1.321]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    ogden1:
+      params:
+        mu1: 0.025166365
+        alpha1: -4.8201025
+      mu0: 0.0251664
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.001372
+        max_rel: 0.00257
+        r2: 0.999978
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    ogden2:
+      params:
+        mu1: -8.2052083e-05
+        alpha1: -22.72061
+        mu2: 0.024966545
+        alpha2: -5.2528451
+      mu0: 0.0248845
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.0009635
+        max_rel: 0.001758
+        r2: 0.999989
+      drucker:
+        uniaxial:
+          stable_range: [0.7194, 1.923]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.7211, 1.178]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7211, 1.387]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    ogden3:
+      params:
+        mu1: 1.5288281
+        alpha1: -9.561162
+        mu2: -1.506439
+        alpha2: -9.6191373
+        mu3: 0.0031890909
+        alpha3: 30.0
+      mu0: 0.0255782
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.0008075
+        max_rel: 0.001425
+        r2: 0.999992
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 1.663]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.7762, 10.0]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7603, 1.315]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    arruda_boyce:
+      params:
+        mu: 0.0097260814
+        lambda_m: 1.0001
+      mu0: 0.0328232
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.03292
+        max_rel: 0.07365
+        r2: 0.987131
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+    gent:
+      params:
+        mu: 0.028486921
+        Jm: 0.4379857
+      mu0: 0.0284869
+      errors:
+      - curve: uniaxial (PVA hydrogel compression ramp (mean of 3, cycle 1))
+        n: 24
+        rms_rel: 0.007302
+        max_rel: 0.01376
+        r2: 0.999367
+      drucker:
+        uniaxial:
+          stable_range: [0.6699, 1.426]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.8375, 1.222]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7228, 1.384]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.0214418, 0.0440744, 0.128041]
+    tau: [0.732227, 4.46025, 29.9]
+    g_inf: 0.806443
+    G0: 1.0
+    rms_rel: 0.0003395
+    max_rel: 0.0007532
+    basis: instantaneous
+    source_curve: PVA hydrogel relaxation at about 20 % compression (mean of 3)
+    note: fitted on 0-29.9 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

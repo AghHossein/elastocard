@@ -7,7 +7,8 @@ g_i = G_i / G_0, tau_i, g_inf = 1 - sum g_i (all g_i >= 0).
 Method: relaxation times on a log grid (``per_decade`` per decade over the data
 range), non-negative least squares (NNLS) for G_inf and G_i; terms with g_i below
 ``drop`` are removed and the remaining tau_i are polished jointly with the
-weights (bounded nonlinear least squares in log tau). Works on any relaxation
+weights (bounded nonlinear least squares in log tau, tau kept inside the
+data time range). Works on any relaxation
 modulus (shear G, Young's E, or a stress at fixed strain): the normalized
 coefficients are the same.
 """
@@ -85,8 +86,8 @@ def fit_prony(t, G, *, per_decade: float = 1.0, drop: float = 1e-4, polish: bool
     if polish and len(taus) > 0:
         k = len(taus)
         x0 = np.concatenate([[Ginf], Gi, np.log(taus)])
-        lb = np.concatenate([[0.0], np.zeros(k), np.full(k, np.log(tp.min()) - 3)])
-        ub = np.concatenate([[np.inf], np.full(k, np.inf), np.full(k, np.log(tp.max()) + 3)])
+        lb = np.concatenate([[0.0], np.zeros(k), np.full(k, np.log(tp.min()))])
+        ub = np.concatenate([[np.inf], np.full(k, np.inf), np.full(k, np.log(tp.max()))])
 
         def r(x):
             return (design(t, np.exp(x[k + 1:])) @ x[: k + 1] - G) * w
@@ -96,6 +97,13 @@ def fit_prony(t, G, *, per_decade: float = 1.0, drop: float = 1e-4, polish: bool
         if np.sum(res.fun**2) <= np.sum(r(x0) ** 2):
             Ginf, Gi, taus = res.x[0], res.x[1: k + 1], np.exp(res.x[k + 1:])
 
+    if polish and len(taus) > 0:  # drop terms the polish made negligible, then re-solve the weights
+        G0p = Ginf + Gi.sum()
+        keep = Gi / G0p > drop
+        if not keep.all():
+            taus = taus[keep]
+            coef, _ = nnls(design(t, taus) * w[:, None], G * w)
+            Ginf, Gi = coef[0], coef[1:]
     order = np.argsort(taus)
     taus, Gi = taus[order], Gi[order]
     G0 = Ginf + Gi.sum()

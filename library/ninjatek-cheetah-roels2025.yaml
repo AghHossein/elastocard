@@ -75,4 +75,265 @@ caveats:
   be checked for Drucker stability.'
 - 'TPUs yield and show strong hysteresis and set: a hyperelastic card describes the first monotonic loading only,
   not unloading or cyclic behaviour.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: neo_hookean
+  models:
+    neo_hookean:
+      params:
+        C10: 3.406394
+      mu0: 6.81279
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05169
+        max_rel: 0.1308
+        r2: 0.965186
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05846
+        max_rel: 0.09987
+        r2: 0.967735
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 3.5197526
+        C01: -0.16869678
+      mu0: 6.70211
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05074
+        max_rel: 0.1316
+        r2: 0.966451
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05688
+        max_rel: 0.09682
+        r2: 0.969451
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 4.56]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4688, 3.228]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.2239, 4.467]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    yeoh:
+      params:
+        C10: 3.3361255
+        C20: 0.0092173854
+        C30: -0.00017747834
+      mu0: 6.67225
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05162
+        max_rel: 0.1333
+        r2: 0.965273
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05622
+        max_rel: 0.09633
+        r2: 0.970155
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 7.78]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3589, 5.508]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1294, 7.727]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    ogden1:
+      params:
+        mu1: 6.6739092
+        alpha1: 2.0462405
+      mu0: 6.67391
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05138
+        max_rel: 0.133
+        r2: 0.9656
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05631
+        max_rel: 0.09631
+        r2: 0.970062
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: -0.58287266
+        alpha1: 0.33333068
+        mu2: 7.2628759
+        alpha2: 1.9810206
+      mu0: 6.68
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05108
+        max_rel: 0.1323
+        r2: 0.966003
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.0565
+        max_rel: 0.09636
+        r2: 0.969861
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.2168, 10.0]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    ogden3:
+      params:
+        mu1: -1.7437445
+        alpha1: -0.2
+        mu2: 8.4566119
+        alpha2: 1.7932442
+        mu3: 0.0092543939
+        alpha3: 5.3005616
+      mu0: 6.72212
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.0501
+        max_rel: 0.1306
+        r2: 0.967284
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05724
+        max_rel: 0.09717
+        r2: 0.969064
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 4.875]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4529, 10.0]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.00579 (vs
+        0.00576) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    arruda_boyce:
+      params:
+        mu: 6.6393773
+        lambda_m: 8.7653949
+      mu0: 6.69187
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05158
+        max_rel: 0.133
+        r2: 0.96533
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05642
+        max_rel: 0.09682
+        r2: 0.969944
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 6.6909029
+        Jm: 366.65201
+      mu0: 6.6909
+      errors:
+      - curve: uniaxial (NinjaTek Cheetah uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.05158
+        max_rel: 0.133
+        r2: 0.965326
+      - curve: uniaxial (NinjaTek Cheetah uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.05641
+        max_rel: 0.0968
+        r2: 0.969955
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.2286, 10.0]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

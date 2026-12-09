@@ -74,4 +74,265 @@ caveats:
 - 'Only one deformation mode (uniaxial, tension + compression): multi-mode behaviour is not constrained; fits should
   be checked for Drucker stability.'
 - 'Tin-cure silicone: properties drift with age/humidity more than platinum-cure grades.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden2
+  models:
+    neo_hookean:
+      params:
+        C10: 0.085161519
+      mu0: 0.170323
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.2669
+        max_rel: 0.6284
+        r2: 0.26293
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.09623
+        max_rel: 0.1677
+        r2: 0.905484
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 0.22409222
+        C01: -0.12153214
+      mu0: 0.20512
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.08878
+        max_rel: 0.2023
+        r2: 0.918476
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.08229
+        max_rel: 0.1463
+        r2: 0.93089
+      drucker:
+        uniaxial:
+          stable_range: [0.7295, 1.355]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.859, 1.169]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7656, 1.306]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    yeoh:
+      params:
+        C10: 0.066785973
+        C20: 0.017458063
+        C30: -0.00047439038
+      mu0: 0.133572
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.004266
+        max_rel: 0.008633
+        r2: 0.999812
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.02267
+        max_rel: 0.04003
+        r2: 0.994753
+      drucker:
+        uniaxial:
+          stable_range: [0.1014, 4.406]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4764, 3.141]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.2312, 4.325]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    ogden1:
+      params:
+        mu1: 0.14946843
+        alpha1: 3.5401314
+      mu0: 0.149468
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.01512
+        max_rel: 0.02753
+        r2: 0.997634
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.03011
+        max_rel: 0.05445
+        r2: 0.990748
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.016758645
+        alpha1: -5.4359846
+        mu2: 0.12079317
+        alpha2: 3.7948525
+      mu0: 0.137552
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.0102
+        max_rel: 0.03282
+        r2: 0.998923
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.02392
+        max_rel: 0.04298
+        r2: 0.994162
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden3:
+      params:
+        mu1: 0.064472479
+        alpha1: -1.8775792
+        mu2: 923.9987
+        alpha2: 5.8353769
+        mu3: -923.93008
+        alpha3: 5.8354355
+      mu0: 0.133095
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.003143
+        max_rel: 0.006487
+        r2: 0.999898
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.02234
+        max_rel: 0.04
+        r2: 0.994907
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 3.548]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.5309, 3.548]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.2818, 3.548]
+          fully_stable: false
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000509 (vs
+        0.000309) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - 'ill-conditioned fit: moduli cancel each other (max |modulus| = 6.94e+03 x mu0); prefer a model with fewer
+        terms'
+    arruda_boyce:
+      params:
+        mu: 0.10554351
+        lambda_m: 1.5944887
+      mu0: 0.14503
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.06877
+        max_rel: 0.1694
+        r2: 0.951086
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.02919
+        max_rel: 0.0533
+        r2: 0.991303
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 0.15039883
+        Jm: 8.7645181
+      mu0: 0.150399
+      errors:
+      - curve: uniaxial (Mold Max 14NV uniaxial tension (mean of 2))
+        n: 34
+        rms_rel: 0.09219
+        max_rel: 0.1926
+        r2: 0.912087
+      - curve: uniaxial (Mold Max 14NV uniaxial compression (mean of 5))
+        n: 19
+        rms_rel: 0.0408
+        max_rel: 0.06093
+        r2: 0.983008
+      drucker:
+        uniaxial:
+          stable_range: [0.1706, 3.334]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.5483, 2.421]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.3062, 3.266]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

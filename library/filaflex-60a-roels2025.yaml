@@ -75,4 +75,254 @@ caveats:
   be checked for Drucker stability.'
 - 'TPUs yield and show strong hysteresis and set: a hyperelastic card describes the first monotonic loading only,
   not unloading or cyclic behaviour.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: mooney_rivlin2
+  models:
+    neo_hookean:
+      params:
+        C10: 0.82048765
+      mu0: 1.64098
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.07125
+        max_rel: 0.09642
+        r2: 0.938824
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.1118
+        max_rel: 0.2224
+        r2: 0.881278
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 0.68264227
+        C01: 0.28445294
+      mu0: 1.93419
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.02971
+        max_rel: 0.0536
+        r2: 0.989365
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.0361
+        max_rel: 0.07388
+        r2: 0.987615
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    yeoh:
+      params:
+        C10: 1.0069039
+        C20: -0.010163841
+        C30: 0.00010706365
+      mu0: 2.01381
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.04822
+        max_rel: 0.08505
+        r2: 0.971977
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.04456
+        max_rel: 0.07675
+        r2: 0.981129
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden1:
+      params:
+        mu1: 2.0121674
+        alpha1: 1.747332
+      mu0: 2.01217
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.04936
+        max_rel: 0.08941
+        r2: 0.970637
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.04195
+        max_rel: 0.07687
+        r2: 0.983273
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.14729681
+        alpha1: -6.7808723
+        mu2: 1.7499033
+        alpha2: 1.487191
+      mu0: 1.8972
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.01829
+        max_rel: 0.05534
+        r2: 0.99597
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.03531
+        max_rel: 0.07211
+        r2: 0.988147
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden3:
+      params:
+        mu1: 0.11685523
+        alpha1: -7.1820058
+        mu2: 1.7959456
+        alpha2: 1.4472458
+        mu3: -2.9218252e-10
+        alpha3: 12.643165
+      mu0: 1.9128
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.01722
+        max_rel: 0.05412
+        r2: 0.996425
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.0356
+        max_rel: 0.07279
+        r2: 0.987956
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 8.511]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3428, 7.482]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.133, 7.516]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+    arruda_boyce:
+      params:
+        mu: 1.640966
+        lambda_m: 999.99995
+      mu0: 1.64097
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.07125
+        max_rel: 0.09642
+        r2: 0.938823
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.1118
+        max_rel: 0.2224
+        r2: 0.881275
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 1.6409339
+        Jm: 999999.89
+      mu0: 1.64093
+      errors:
+      - curve: uniaxial (Filaflex 60A uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.07125
+        max_rel: 0.09642
+        r2: 0.938819
+      - curve: uniaxial (Filaflex 60A uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.1118
+        max_rel: 0.2224
+        r2: 0.881259
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

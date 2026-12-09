@@ -64,6 +64,16 @@ class CardInput:
         return {k: (v * factor if k in self.m.moduli else v) for k, v in self.params.items()}
 
 
+def _as_long_term(ci: CardInput):
+    """For codes whose hyperelastic constants are the long-term response: convert an
+    instantaneous-basis fit with a Prony series to long-term moduli (x g_inf)."""
+    if ci.prony is None or ci.basis == "long_term":
+        return ci, []
+    g = ci.prony.g_inf
+    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term")
+    return lt, [f"fit was on an instantaneous basis; hyperelastic moduli converted to LONG-TERM (x g_inf = {g:.6g})"]
+
+
 REFS = {
     "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875)", "manual-checked"),
     "abaqus": ("Abaqus Keywords Reference Guide: *HYPERELASTIC, *VISCOELASTIC; Abaqus Analysis User's Guide: "
@@ -233,6 +243,8 @@ def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> s
     """COMSOL parameter file (Parameters > Load from File): ``name value description`` per line."""
     notes = [f"COMSOL parameter file; values carry [{stress_unit}] / [{time_unit}] unit tags",
              "select the matching Hyperelastic Material model and type the parameter names into its fields"]
+    ci, conv = _as_long_term(ci)
+    notes += conv
     p = ci.params
     u = f"[{stress_unit}]"
     rows = []
@@ -267,8 +279,6 @@ def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> s
         G0 = ci.mu0 * f
         notes.append("Viscoelasticity subnode (generalized Maxwell): the parent hyperelastic material gives the "
                      "LONG-TERM response; branch moduli G_m = g_m * G0 [unverified convention]")
-        if ci.basis == "instantaneous":
-            raise UnsupportedModel("COMSOL export with Prony expects long-term hyperelastic curves")
         for i, (g, t) in enumerate(zip(ci.prony.g, ci.prony.tau), 1):
             rows.append((f"G_ve{i}", g * G0, u, f"Maxwell branch {i} shear modulus"))
             rows.append((f"tau_ve{i}", t, f"[{time_unit}]", f"Maxwell branch {i} relaxation time"))
@@ -291,6 +301,8 @@ def _card(vals) -> str:
 
 def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
     notes = ["PR = (3K - 2 mu0) / (2 (3K + mu0)); fixed format, 8 fields x 10 characters"]
+    ci, conv = _as_long_term(ci)
+    notes += conv
     K, mu0 = ci.bulk, ci.mu0
     pr = (3 * K - 2 * mu0) / (2 * (3 * K + mu0))
     p = ci.params
@@ -316,8 +328,6 @@ def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
     else:
         raise UnsupportedModel(f"{ci.m.label}: not exported to LS-DYNA in v0.1 (*MAT_077 has no such form)")
     if ci.prony is not None:
-        if ci.basis == "instantaneous":
-            raise UnsupportedModel("LS-DYNA export with Prony expects long-term hyperelastic curves")
         f = instantaneous_scale(ci.prony, ci.basis)
         G0 = mu0 * f
         notes.append("viscoelastic cards: GI = g_i * G0 (absolute), BETAI = 1/tau_i; hyperelastic constants are the "
@@ -331,6 +341,8 @@ def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
 # --------------------------------------------------------------------- FEBio
 def to_febio(ci: CardInput, mat_id: int = 1) -> str:
     notes = ["FEBio uncoupled formulation; k = K", "format checked against manual, not run"]
+    ci, conv = _as_long_term(ci)
+    notes += conv
     p = ci.params
     n = ci.model
     K = ci.bulk
@@ -356,8 +368,6 @@ def to_febio(ci: CardInput, mat_id: int = 1) -> str:
     if ci.prony is None:
         xml = f'\t\t<material id="{mat_id}" name="{ci.name}" type="{typ}">\n{body}\t\t</material>\n'
     else:
-        if ci.basis == "instantaneous":
-            raise UnsupportedModel("FEBio export with Prony expects long-term hyperelastic curves")
         gi = ci.prony.g_inf
         notes.append("uncoupled viscoelastic: elastic = long-term response, g0 = 1, g_i(FEBio) = g_i/g_inf "
                      "[unverified]")

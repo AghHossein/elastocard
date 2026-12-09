@@ -61,4 +61,12 @@ caveats:
   is small, but not zero.'
 - Rate stated in the record (0.5 mm/s) does not match the time column; the time column was used.
 - 'Compressible material: incompressible hyperelastic fits are not meaningful.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: 'v0.2: needs a compressible (hyperfoam-type) model, not in v0.1'
+  models: {}
+  recommended: null
