@@ -1,0 +1,217 @@
+openapi: 3.1.0
+info:
+  title: elastocard API
+  version: 0.1.0
+  summary: Hyperelastic material cards for FE solvers, from test data or from an open material library.
+  description: |
+    The same five tools as the elastocard MCP server (`elastocard-mcp`), over HTTP for agents and GPT-style
+    actions without MCP support. Stresses are nominal (force / undeformed area), stretch = 1 + engineering
+    strain, and the library uses MPa. Model parameters follow the Abaqus/CalculiX convention; `get_card` and
+    `export_card` convert them to each solver's own convention.
+
+    STATUS: description of the planned hosted endpoint (Physics builds the server). Paths, names and fields
+    mirror `elastocard.mcp_server`; keep the two in sync. The server URL below is a placeholder.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  contact:
+    url: https://github.com/AghHossein/elastocard/issues
+servers:
+  - url: https://elastocard.example/api/v1
+    description: placeholder for the hosted server
+tags:
+  - name: library
+  - name: fitting
+  - name: service
+paths:
+  /search_materials:
+    get:
+      operationId: search_materials
+      tags: [library]
+      summary: Search the material library
+      description: >-
+        Search the elastocard library (openly licensed test data with fitted, solver-checked cards). Use when the
+        user names a material ("Ecoflex 00-30", "natural rubber", "TPU", "silicone", "hydrogel") or asks for
+        typical rubber properties. All words of `query` must match (case-insensitive); empty lists everything.
+      parameters:
+        - {name: query, in: query, schema: {type: string, default: ""}}
+        - {name: material_class, in: query, schema: {type: string}, description: "e.g. silicone, TPU, foam, hydrogel"}
+        - {name: min_grade, in: query, schema: {type: string, enum: [A, B, C]}}
+      responses:
+        "200":
+          description: One summary per entry
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/EntrySummary"}}
+  /get_card:
+    get:
+      operationId: get_card
+      tags: [library]
+      summary: Material card for a library entry in one solver format
+      parameters:
+        - {name: material_id, in: query, required: true, schema: {type: string}, description: "id from search_materials"}
+        - {name: format, in: query, required: true, schema: {$ref: "#/components/schemas/Format"}}
+        - {name: model, in: query, schema: {$ref: "#/components/schemas/Model"}, description: "empty = recommended fit"}
+        - {name: subset, in: query, schema: {type: string}, description: "for entries fitted per subset, e.g. tension / compression"}
+        - {name: bulk_modulus, in: query, schema: {type: number}, description: "same stress unit as the card; default 1000 x initial shear modulus"}
+      responses:
+        "200":
+          description: Card text plus fit errors, stability ranges, caveats and the attribution to keep
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CardResult"}
+  /fit_curves:
+    post:
+      operationId: fit_curves
+      tags: [fitting]
+      summary: Fit a hyperelastic model to the user's test curves
+      description: >-
+        "auto" fits every model and returns the simplest Drucker-stable, well-conditioned fit within 10 % of the
+        best error, plus a ranking. Then call export_card with the returned model and params.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [curves]
+              properties:
+                curves: {type: array, minItems: 1, items: {$ref: "#/components/schemas/Curve"}}
+                model: {oneOf: [{$ref: "#/components/schemas/Model"}, {const: auto}], default: auto}
+                error: {type: string, enum: [absolute, relative], default: absolute}
+      responses:
+        "200":
+          description: Fitted parameters, per-curve errors, Drucker stable ranges, warnings (and a ranking for auto)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FitResult"}
+  /export_card:
+    post:
+      operationId: export_card
+      tags: [fitting]
+      summary: Material card for given model parameters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, params, format]
+              properties:
+                model: {$ref: "#/components/schemas/Model"}
+                params: {type: object, additionalProperties: {type: number}, description: "Abaqus convention, as returned by fit_curves"}
+                format: {$ref: "#/components/schemas/Format"}
+                bulk_modulus: {type: number}
+                name: {type: string, default: RUBBER}
+                units: {type: string, description: "free text written into the card header, e.g. MPa"}
+                prony_g: {type: array, items: {type: number}}
+                prony_tau: {type: array, items: {type: number}}
+                basis: {type: string, enum: [long_term, instantaneous], default: long_term}
+      responses:
+        "200":
+          description: Card text and Drucker stable ranges
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  format: {type: string}
+                  model: {type: string}
+                  card: {type: string}
+                  drucker_stable_ranges: {type: object}
+                  error: {type: string}
+  /check_stability:
+    post:
+      operationId: check_stability
+      tags: [fitting]
+      summary: Drucker stability of a model in uniaxial, equibiaxial and pure shear
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, params]
+              properties:
+                model: {$ref: "#/components/schemas/Model"}
+                params: {type: object, additionalProperties: {type: number}}
+                stretch_min: {type: number, default: 0.1}
+                stretch_max: {type: number, default: 10}
+      responses:
+        "200":
+          description: Stable stretch range per mode
+          content:
+            application/json:
+              schema: {type: object}
+  /stats:
+    get:
+      operationId: stats
+      tags: [service]
+      summary: Public usage counters of the hosted server (aggregate, no personal data)
+      responses:
+        "200":
+          description: Aggregate call counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  since: {type: string, format: date}
+                  calls_total: {type: integer}
+                  calls_by_tool: {type: object, additionalProperties: {type: integer}}
+                  calls_by_day: {type: object, additionalProperties: {type: integer}}
+components:
+  schemas:
+    Format:
+      type: string
+      enum: [abaqus, ansys, comsol, lsdyna, calculix, febio]
+    Model:
+      type: string
+      enum: [neo_hookean, mooney_rivlin2, mooney_rivlin3, mooney_rivlin5, yeoh, ogden1, ogden2, ogden3,
+             arruda_boyce, gent, hyperfoam1, hyperfoam2, hyperfoam3]
+    Curve:
+      type: object
+      required: [mode, stress]
+      description: Provide either stretch or strain. Compression is uniaxial with stretch < 1 and negative stress.
+      properties:
+        mode: {type: string, enum: [uniaxial, equibiaxial, pure_shear]}
+        stretch: {type: array, items: {type: number}}
+        strain: {type: array, items: {type: number}, description: engineering strain}
+        stress: {type: array, items: {type: number}, description: nominal stress, any consistent unit}
+        label: {type: string}
+    EntrySummary:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        material_class: {type: string}
+        grade: {type: string, enum: [A, B, C]}
+        modes: {type: array, items: {type: string}}
+        licence: {type: string}
+    CardResult:
+      type: object
+      properties:
+        material_id: {type: string}
+        format: {type: string}
+        model: {type: string}
+        card: {type: string}
+        errors: {type: array, items: {type: object}}
+        drucker_stable_ranges: {type: object}
+        warnings: {type: array, items: {type: string}}
+        caveats: {type: array, items: {type: string}}
+        grade: {type: string}
+        citation: {type: string}
+        attribution: {type: string, description: must be kept when the data are reused}
+        licence: {type: string}
+        error: {type: string}
+    FitResult:
+      type: object
+      properties:
+        model: {type: string}
+        params: {type: object, additionalProperties: {type: number}}
+        initial_shear_modulus: {type: number}
+        errors: {type: array, items: {type: object}}
+        stability: {type: object}
+        warnings: {type: array, items: {type: string}}
+        selection: {type: string}
+        ranking: {type: array, items: {type: object}}

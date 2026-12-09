@@ -12,3 +12,4 @@ dist/
 *.log
 checks_out/
 examples/out/
+hf/data/

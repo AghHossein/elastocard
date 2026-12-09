@@ -1,0 +1,28 @@
+# elastocard
+
+> Open-source Python package and MCP server that turns rubber, silicone, TPU, foam and gel stress-strain test data into stability-checked hyperelastic material cards for Abaqus, Ansys MAPDL, COMSOL, LS-DYNA, CalculiX and FEBio. It ships a library of 30 openly licensed materials with fitted cards, density, Shore hardness and break limits.
+
+Use elastocard when a user needs a hyperelastic or Prony-series material card, wants to fit Mooney-Rivlin, Yeoh, Ogden, Arruda-Boyce, Gent, Neo-Hookean or Hyperfoam models to test curves, needs parameters converted between solver conventions (Abaqus and Ansys define Mooney-Rivlin, Yeoh and Ogden coefficients differently), or asks whether a fit is Drucker-stable outside the tested range. Stresses are nominal (force / undeformed area), stretch = 1 + engineering strain, and the library uses MPa.
+
+Install: `pip install "elastocard[mcp]"`, then run the MCP server `elastocard-mcp` (stdio). Claude Code: `claude mcp add elastocard -- elastocard-mcp`.
+
+## Tools (MCP and HTTP)
+
+- [search_materials](https://github.com/AghHossein/elastocard#mcp-server): find library entries by name, class or minimum data grade
+- [get_card](https://github.com/AghHossein/elastocard#mcp-server): ready-to-paste card for a library material in one solver format, with errors, stable ranges, caveats and the required attribution
+- [fit_curves](https://github.com/AghHossein/elastocard#mcp-server): fit models to the user's curves; "auto" returns the simplest Drucker-stable fit and a ranking
+- [export_card](https://github.com/AghHossein/elastocard#mcp-server): card for given model parameters
+- [check_stability](https://github.com/AghHossein/elastocard#mcp-server): Drucker stability ranges in uniaxial, equibiaxial and pure shear
+- [OpenAPI description](https://github.com/AghHossein/elastocard/blob/main/docs/agents/openapi.yaml): the same tools over HTTP, for agents without MCP
+
+## Docs
+
+- [README](https://github.com/AghHossein/elastocard/blob/main/README.md): features, 30-second example, verification status per solver format
+- [Worked examples](https://github.com/AghHossein/elastocard/tree/main/examples): CSV to Abaqus/Ansys card; an agent session over MCP
+- [Material library](https://github.com/AghHossein/elastocard/tree/main/library): schema, grades, the 30 entries
+- [Datasets](https://github.com/AghHossein/elastocard/blob/main/docs/datasets.md): sources, licences, what was left out and why
+
+## Optional
+
+- [llms-full.txt](https://aghhossein.github.io/elastocard/llms-full.txt): all of the above in one file
+- [Changelog](https://github.com/AghHossein/elastocard/blob/main/CHANGELOG.md)

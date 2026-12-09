@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use elastocard, please cite it as below. If you use a library entry, also cite the original dataset named in that entry."
+title: "elastocard: checked hyperelastic material cards from rubber test data"
+type: software
+authors:
+  - family-names: Mohammadi
+    given-names: Hossein
+    # orcid: https://orcid.org/XXXX-XXXX-XXXX-XXXX   (add before the Zenodo release)
+repository-code: "https://github.com/AghHossein/elastocard"
+url: "https://aghhossein.github.io/elastocard/"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-31"  # set on release
+keywords:
+  - hyperelasticity
+  - material model
+  - rubber
+  - silicone
+  - finite element analysis
+  - Abaqus
+  - Ansys
+  - LS-DYNA
+  - CalculiX
+  - FEBio
+  - Model Context Protocol
+abstract: >-
+  elastocard fits hyperelastic (Neo-Hookean, Mooney-Rivlin, Yeoh, Ogden, Arruda-Boyce, Gent, Hyperfoam) and
+  Prony-series models to stress-strain test data, checks Drucker stability in uniaxial, equibiaxial and pure
+  shear, and exports material cards for Abaqus, Ansys MAPDL, COMSOL, LS-DYNA, CalculiX and FEBio. It includes
+  a library of openly licensed elastomer, foam and gel test data and an MCP server for AI agents.

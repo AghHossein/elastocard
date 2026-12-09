@@ -1,0 +1,16 @@
+elastocard material library - licence notice
+
+This dataset combines entries derived from several published datasets. Each entry keeps the licence of its
+source, stated in its "licence" and "attribution" columns and in the "source" block of "entry_json".
+
+- 29 entries: Creative Commons Attribution 4.0 International (CC BY 4.0),
+  https://creativecommons.org/licenses/by/4.0/ . Reuse requires the attribution given in each entry.
+- 1 entry (vinyl-nitrile-foam-vn600-nist2022): data from the National Institute of Standards and Technology
+  (NIST), Landauer et al. (2022), doi:10.18434/mds2-2606. Work of US federal employees, not subject to copyright
+  in the United States (17 U.S.C. 105); NIST grants a worldwide royalty-free right to publish, modify and
+  distribute and asks for acknowledgement and a notice of changes (https://www.nist.gov/open/license).
+  Modified by elastocard: re-sampled and averaged, see the entry's "processing" block.
+
+The selection, processing and structure added by elastocard are provided under CC BY 4.0
+(attribution: "elastocard material library, https://github.com/AghHossein/elastocard").
+Product names identify the tested material only and imply no endorsement by, or affiliation with, the maker.
