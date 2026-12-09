@@ -25,6 +25,15 @@ conditions:
   temperature_C: null
   rate: see paper
   specimen: dumb-bell (tension); cylinder (compression); see paper
+properties:
+  stretch_at_break:
+  - value: 7.3
+    lower_bound: true
+    n: 7
+    unit: '-'
+    source: dataset
+    standard: see paper
+    note: no specimen broke before the machine travel limit (~640 % strain); the value is a lower bound
 tests:
 - mode: uniaxial
   label: Filaflex 60A uniaxial tension (mean of 5)

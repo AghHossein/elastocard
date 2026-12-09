@@ -25,6 +25,57 @@ conditions:
   rate: see dataset description
   machine: Instron 5965, 1 kN load cell
   specimen: ISO 37 dumb-bell type 2 (tension); ASTM D575 cylinder (compression)
+properties:
+  density:
+  - value: 1.04
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 10
+    scale: '00'
+    unit: Shore 00
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: typical value from the maker's product page; no test standard printed there
+  tensile_strength:
+  - value: 0.827
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: 120 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 800
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.0552
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: stress at 100 % elongation, 8 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 3.85
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-10
+    note: die B, 22 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-ecoflex-00-10:
+    title: Ecoflex 00-10, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/ecoflex-00-10/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Ecoflex 00-10 uniaxial tension (average of 3)
@@ -59,6 +110,9 @@ caveats:
   platen friction stiffens compression. Do not fit both branches together; prefer another source for design values.'
 - Stress measure assumed nominal (engineering).
 - 'Uniaxial only: check multi-mode stability of any fit.'
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

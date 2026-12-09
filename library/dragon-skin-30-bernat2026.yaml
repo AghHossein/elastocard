@@ -24,6 +24,78 @@ conditions:
   rate: see dataset/paper (under review)
   specimen: see dataset/paper
   young_modulus_reported_MPa: 0.7949
+properties:
+  density:
+  - value: 1.08
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 30
+    scale: A
+    unit: Shore A
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 4.739
+    std: 0.45
+    min: 4.135
+    n: 4
+    unit: '-'
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  stress_at_break:
+  - value: 2.1351
+    std: 0.2915
+    min: 1.761
+    n: 4
+    unit: MPa
+    measure: nominal
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  tensile_strength:
+  - value: 3.447
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: 500 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 364
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.5929
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: stress at 100 % elongation, 86 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 18.91
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-dragon-skin-30
+    note: die B, 108 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-dragon-skin-30:
+    title: Dragon Skin 30, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/dragon-skin-30/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Dragon Skin 30 uniaxial tension (mean of 4)
@@ -51,6 +123,9 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

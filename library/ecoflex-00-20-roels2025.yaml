@@ -25,6 +25,80 @@ conditions:
   temperature_C: null
   rate: see paper
   specimen: dumb-bell (tension); cylinder (compression); see paper
+properties:
+  density:
+  - value: 1.07
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 20
+    scale: '00'
+    unit: Shore 00
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 5.387
+    std: 0.527
+    min: 4.536
+    n: 8
+    unit: '-'
+    standard: see paper (dumb-bell, tension to failure)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); nominal stress with the first-reading
+      offset removed. 2 of 10 specimens reached the machine travel limit without breaking and are excluded, so the
+      mean underestimates the true break stretch.
+  stress_at_break:
+  - value: 0.6557
+    std: 0.0857
+    min: 0.5125
+    n: 8
+    unit: MPa
+    measure: nominal
+    standard: see paper (dumb-bell, tension to failure)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); nominal stress with the first-reading
+      offset removed. 2 of 10 specimens reached the machine travel limit without breaking and are excluded, so the
+      mean underestimates the true break stretch.
+  tensile_strength:
+  - value: 1.103
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: 160 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 845
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.0552
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: stress at 100 % elongation, 8 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 5.25
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-20
+    note: die B, 30 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-ecoflex-00-20:
+    title: Ecoflex 00-20, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/ecoflex-00-20/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Ecoflex 00-20 uniaxial tension (mean of 6)
@@ -96,6 +170,9 @@ caveats:
 - One lab, one batch, one rate (see paper). Cure schedule and post-cure change the stiffness.
 - 'Only one deformation mode (uniaxial, tension + compression): multi-mode behaviour is not constrained; fits should
   be checked for Drucker stability.'
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

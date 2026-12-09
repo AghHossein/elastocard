@@ -24,6 +24,78 @@ conditions:
   rate: see dataset/paper (under review)
   specimen: see dataset/paper
   young_modulus_reported_MPa: 0.5674
+properties:
+  density:
+  - value: 1.18
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 15
+    scale: A
+    unit: Shore A
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 5.408
+    std: 0.204
+    min: 5.158
+    n: 5
+    unit: '-'
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  stress_at_break:
+  - value: 1.8896
+    std: 0.1145
+    min: 1.7158
+    n: 5
+    unit: MPa
+    measure: nominal
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  tensile_strength:
+  - value: 2.758
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: 400 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 440
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.3792
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: stress at 100 % elongation, 55 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 15.41
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-star-15-slow
+    note: die B, 88 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-mold-star-15-slow:
+    title: Mold Star 15 Slow, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/mold-star-15-slow/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Mold Star 15 uniaxial tension (mean of 5)
@@ -51,6 +123,9 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

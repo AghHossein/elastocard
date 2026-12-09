@@ -24,6 +24,78 @@ conditions:
   rate: see dataset/paper (under review)
   specimen: see dataset/paper
   young_modulus_reported_MPa: 0.1533
+properties:
+  density:
+  - value: 1.07
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 50
+    scale: '00'
+    unit: Shore 00
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 7.836
+    std: 0.89
+    min: 6.296
+    n: 5
+    unit: '-'
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  stress_at_break:
+  - value: 0.8688
+    std: 0.1587
+    min: 0.5859
+    n: 5
+    unit: MPa
+    measure: nominal
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  tensile_strength:
+  - value: 2.172
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: 315 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 980
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.0827
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: stress at 100 % elongation, 12 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 8.76
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-ecoflex-00-50
+    note: die B, 50 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-ecoflex-00-50:
+    title: Ecoflex 00-50, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/ecoflex-00-50/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Ecoflex 00-50 uniaxial tension (mean of 5)
@@ -51,6 +123,9 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

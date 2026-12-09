@@ -25,6 +25,78 @@ conditions:
   temperature_C: null
   rate: see paper
   specimen: dumb-bell (tension); cylinder (compression); see paper
+properties:
+  density:
+  - value: 1.12
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 14
+    scale: A
+    unit: Shore A
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 3.017
+    std: 0.123
+    min: 2.945
+    n: 4
+    unit: '-'
+    standard: see paper (dumb-bell, tension to failure)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); nominal stress with the first-reading
+      offset removed.
+  stress_at_break:
+  - value: 1.3366
+    std: 0.1041
+    min: 1.2588
+    n: 4
+    unit: MPa
+    measure: nominal
+    standard: see paper (dumb-bell, tension to failure)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); nominal stress with the first-reading
+      offset removed.
+  tensile_strength:
+  - value: 3.378
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: 490 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 600
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 0.2413
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: stress at 100 % elongation, 35 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 15.24
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-mold-max-14nv
+    note: die B, 87 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-mold-max-14nv:
+    title: Mold Max 14NV, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/mold-max-14nv/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Mold Max 14NV uniaxial tension (mean of 2)
@@ -96,6 +168,9 @@ caveats:
 - 'Only one deformation mode (uniaxial, tension + compression): multi-mode behaviour is not constrained; fits should
   be checked for Drucker stability.'
 - 'Tin-cure silicone: properties drift with age/humidity more than platinum-cure grades.'
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

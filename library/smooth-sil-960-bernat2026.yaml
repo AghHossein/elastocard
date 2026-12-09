@@ -24,6 +24,78 @@ conditions:
   rate: see dataset/paper (under review)
   specimen: see dataset/paper
   young_modulus_reported_MPa: 2.611
+properties:
+  density:
+  - value: 1.25
+    unit: g/cm3
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: specific gravity as printed; typical value from the maker's product page; no test standard printed there
+  shore_hardness:
+  - value: 60
+    scale: A
+    unit: Shore A
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: typical value from the maker's product page; no test standard printed there
+  stretch_at_break:
+  - value: 2.157
+    std: 0.283
+    min: 1.825
+    n: 6
+    unit: '-'
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  stress_at_break:
+  - value: 2.287
+    std: 0.5464
+    min: 1.5787
+    n: 6
+    unit: MPa
+    measure: nominal
+    standard: see dataset/paper (under review)
+    source: dataset
+    note: Last recorded point of each specimen file (the records end at failure); true stress converted to nominal
+      (incompressible), first-reading offset removed.
+  tensile_strength:
+  - value: 4.482
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: 650 psi as printed; typical value from the maker's product page; no test standard printed there
+  elongation_at_break:
+  - value: 270
+    unit: '%'
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: typical value from the maker's product page; no test standard printed there
+  modulus_100:
+  - value: 1.9305
+    unit: MPa
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: stress at 100 % elongation, 280 psi as printed; typical value from the maker's product page; no test standard
+      printed there
+  tear_strength:
+  - value: 19.26
+    unit: kN/m
+    standard: null
+    source: datasheet
+    ref: smoothon-smooth-sil-960
+    note: die B, 110 pli as printed; typical value from the maker's product page; no test standard printed there
+property_refs:
+  smoothon-smooth-sil-960:
+    title: Smooth-Sil 960, product page
+    publisher: Smooth-On, Inc.
+    url: https://www.smooth-on.com/products/smooth-sil-960/
+    retrieved: '2026-12-10'
 tests:
 - mode: uniaxial
   label: Smooth-Sil 960 uniaxial tension (mean of 6)
@@ -51,6 +123,9 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
+- 'Datasheet values in ''properties'' (source: datasheet) are the maker''s typical values for the product, not measurements
+  on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
+  shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'

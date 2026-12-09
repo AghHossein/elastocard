@@ -33,6 +33,13 @@ conditions:
   lubrication: graphite + grease
   machine: MTS electromechanical frame, 445 N load cell
   specimen: bandsaw-cut block, nominal H 19 x L 32 x W 32 mm (batch 1, specimen 3)
+properties:
+  density:
+  - value: 0.105
+    unit: g/cm3
+    standard: null
+    source: dataset
+    note: midpoint of the supplier range 0.09-0.12 g/cm3 quoted in the NIST dataset notes (VN01_notes)
 tests:
 - mode: uniaxial
   label: Vinyl-nitrile foam VN600 compression, loading (mean of 3 runs, 1 specimen)

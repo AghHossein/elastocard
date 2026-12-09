@@ -25,6 +25,13 @@ conditions:
   temperature_C: null
   rate: about 0.0083 mm/s from the time column (the record text says 0.5 mm/s)
   specimen: cylinder D = 52 mm, L = 50 mm, glued to aluminium holders
+properties:
+  density:
+  - value: 0.025
+    unit: g/cm3
+    standard: null
+    source: dataset
+    note: midpoint of the supplier net density 23-27 kg/m3 quoted in the dataset description
 tests:
 - mode: uniaxial
   label: PU foam 10 PPI uniaxial compression, loading

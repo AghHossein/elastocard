@@ -17,6 +17,7 @@ Needs numpy and pyyaml only (xlsx is read with the standard library).
 from __future__ import annotations
 
 import argparse
+import sys
 import ast
 import glob
 import os
@@ -746,7 +747,17 @@ def main():
     entries = ([treloar(a.raw)] + [roels(a.raw, k) for k in ROELS] + [clemente(a.raw, k) for k in CLEMENTE]
                + [ruf_foam(a.raw), schelkow_pva(a.raw)] + [bernat(a.raw, k) for k in BERNAT]
                + [nist_vn01(a.raw)])
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from properties import CAVEAT, properties_for
     for e in entries:
+        props, refs = properties_for(e["id"], a.raw)
+        if props:  # place the scalar properties right after 'conditions'
+            if refs:
+                e["caveats"].append(CAVEAT)
+            items = list(e.items())
+            i = [k for k, _ in items].index("conditions") + 1
+            extra = [("properties", props)] + ([("property_refs", refs)] if refs else [])
+            e = dict(items[:i] + extra + items[i:])
         p = dump(e, a.out)
         print(f"{p}  grade {e['grade']}  tests {[t['label'] for t in e['tests']]}")
 
