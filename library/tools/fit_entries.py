@@ -39,8 +39,13 @@ from elastocard.fit import ALPHA_MAX, TestCurve, fit_and_select  # noqa: E402
 CANDIDATES = ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden1", "ogden2", "ogden3", "arruda_boyce", "gent"]
 CANDIDATES_A = CANDIDATES[:2] + ["mooney_rivlin5"] + CANDIDATES[2:]
 FOAM = ["hyperfoam1", "hyperfoam2", "hyperfoam3"]
-SEPARATE = {"ecoflex-00-10-clemente2024": "tension strain likely inflated (crosshead-based); tension and "
-                                          "compression give inconsistent moduli"}
+_CLEMENTE = ("tension strain likely inflated (crosshead-based); tension and compression give inconsistent "
+             "small-strain moduli (compression 3-9x tension), so no joint card")
+# Clemente et al. entries whose tension and compression moduli disagree; Dragon Skin 30 (ratio ~1.5) is
+# fitted jointly
+SEPARATE = {f"{g}-clemente2024": _CLEMENTE for g in
+            ("ecoflex-00-10", "ecoflex-00-20", "ecoflex-00-30", "ecoflex-00-45", "ecoflex-00-50",
+             "dragon-skin-10", "dragon-skin-20")}
 ERROR = "absolute"
 NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A + FOAM}
 
