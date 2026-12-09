@@ -2,7 +2,7 @@
 
     python library/tools/fit_entries.py [--only ID ...]
 
-Policy (v0.1):
+Policy (v0.2):
 * incompressible entries: fit the candidate models jointly to all test curves of
   the entry, error normalized by each curve's maximum stress (``error="absolute"``:
   robust to the noisy small-strain points of the measured curves);
@@ -12,7 +12,9 @@ Policy (v0.1):
   Other fits stay in ``models`` as alternatives with their stable ranges;
 * entries listed in SEPARATE: tension and compression are fitted separately
   (``subsets``), with the small-strain modulus mismatch reported; no joint card;
-* compressible entries (foams): no card, status "v0.2";
+* compressible entries (foams): hyperfoam N = 1-3 fitted to the loading curves
+  (curves labelled "unloading" are skipped); same recommendation rule, with the
+  volumetric path added to the Drucker check; with one test mode nu = 0 is assumed;
 * entries with relaxation data: a Prony series is fitted to the relaxation
   curve normalized by its first point.
 """
@@ -32,14 +34,15 @@ from build_entries import dump  # noqa: E402
 
 import elastocard  # noqa: E402
 from elastocard import fit, fit_prony  # noqa: E402
-from elastocard.fit import TestCurve  # noqa: E402
+from elastocard.fit import ALPHA_MAX, TestCurve  # noqa: E402
 
 CANDIDATES = ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden1", "ogden2", "ogden3", "arruda_boyce", "gent"]
 CANDIDATES_A = CANDIDATES[:2] + ["mooney_rivlin5"] + CANDIDATES[2:]
+FOAM = ["hyperfoam1", "hyperfoam2", "hyperfoam3"]
 SEPARATE = {"ecoflex-00-10-clemente2024": "tension strain likely inflated (crosshead-based); tension and "
                                           "compression give inconsistent moduli"}
 ERROR = "absolute"
-NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A}
+NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A + FOAM}
 
 
 def r(x, n=6):
@@ -100,10 +103,22 @@ def cards_for(entry):
     base = {"fitted_with": f"elastocard {elastocard.__version__}", "date": dt.date.today().isoformat(),
             "error_measure": "rms and max of (model - data) / max|data of the curve|; each curve weighted equally",
             "convention": "Abaqus/CalculiX (export converts per code)", "stress_unit": "MPa"}
+    curves = [TestCurve(t["mode"], t["stretch"], t["stress"], t["label"]) for t in entry["tests"]
+              if "unloading" not in t["label"].lower()]
     if entry.get("compressible"):
-        return dict(base, status="v0.2: needs a compressible (hyperfoam-type) model, not in v0.1", models={},
-                    recommended=None)
-    curves = [TestCurve(t["mode"], t["stretch"], t["stress"], t["label"]) for t in entry["tests"]]
+        ms, rec = fit_set(curves, FOAM)
+        cards = dict(base, status="fitted (compressible: hyperfoam)", recommended=rec, models=ms)
+        notes = []
+        if len({c.mode for c in curves}) < 2:
+            notes.append("one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). "
+                         "Lateral-strain or volumetric data would fix it")
+        if rec and any(abs(v) >= ALPHA_MAX * (1 - 1e-6)
+                       for k, v in ms[rec]["params"].items() if k.startswith("alpha")):
+            notes.append(f"an exponent of the recommended fit sits at the bound |alpha| = {ALPHA_MAX:g} "
+                         "(sharp plateau onset); a larger exponent would fit the knee better but is numerically stiff")
+        notes.append("loading curve only; hysteresis (unloading) and Mullins-type softening are not modelled")
+        cards["notes"] = notes
+        return cards
     models = CANDIDATES_A if entry["grade"] == "A" else CANDIDATES
     cards = dict(base)
     if eid in SEPARATE:

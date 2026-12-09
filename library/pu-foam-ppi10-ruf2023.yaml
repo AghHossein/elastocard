@@ -67,6 +67,111 @@ cards:
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
-  status: 'v0.2: needs a compressible (hyperfoam-type) model, not in v0.1'
-  models: {}
-  recommended: null
+  status: 'fitted (compressible: hyperfoam)'
+  recommended: hyperfoam2
+  models:
+    hyperfoam1:
+      params:
+        mu1: 0.050240786
+        alpha1: 30.0
+        nu: 0.0
+      mu0: 0.0502408
+      errors:
+      - curve: uniaxial (PU foam 10 PPI uniaxial compression, loading)
+        n: 33
+        rms_rel: 0.06813
+        max_rel: 0.1682
+        r2: 0.900528
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        volumetric:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    hyperfoam2:
+      params:
+        mu1: 1.8062032e-05
+        alpha1: -5.6788217
+        mu2: 0.045293762
+        alpha2: 30.0
+        nu: 0.0
+      mu0: 0.0453118
+      errors:
+      - curve: uniaxial (PU foam 10 PPI uniaxial compression, loading)
+        n: 33
+        rms_rel: 0.04195
+        max_rel: 0.1204
+        r2: 0.962281
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        volumetric:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    hyperfoam3:
+      params:
+        mu1: 0.0020613214
+        alpha1: 0.2
+        mu2: -0.0099518927
+        alpha2: 4.6431248
+        mu3: 0.072759946
+        alpha3: 30.0
+        nu: 0.0
+      mu0: 0.0648694
+      errors:
+      - curve: uniaxial (PU foam 10 PPI uniaxial compression, loading)
+        n: 33
+        rms_rel: 0.0235
+        max_rel: 0.0666
+        r2: 0.988167
+      drucker:
+        uniaxial:
+          stable_range: [0.912, 10.0]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.912, 10.0]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.912, 10.0]
+          fully_stable: false
+        volumetric:
+          stable_range: [0.912, 10.0]
+          fully_stable: false
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+  notes:
+  - 'one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). Lateral-strain or volumetric
+    data would fix it'
+  - an exponent of the recommended fit sits at the bound |alpha| = 30 (sharp plateau onset); a larger exponent would
+    fit the knee better but is numerically stiff
+  - loading curve only; hysteresis (unloading) and Mullins-type softening are not modelled
