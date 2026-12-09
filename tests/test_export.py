@@ -189,7 +189,10 @@ def eval_comsol(card, model):
 def eval_lsdyna(card, model):
     rows = [l for l in card.splitlines() if l and not l.startswith(("$", "*"))]
     data = rows[1:]  # skip title
-    f = lambda l: [float(l[i:i + 10]) for i in range(0, len(l), 10) if l[i:i + 10].strip()]
+    def f(l):
+        if "," in l:
+            return [float(x) for x in l.split(",") if x.strip()]
+        return [float(l[i:i + 10]) for i in range(0, len(l), 10) if l[i:i + 10].strip()]
     if "*MAT_OGDEN_RUBBER_TITLE" in card:
         mus, als = f(data[1]), f(data[2])
         n = sum(1 for a in als if a != 0)
@@ -234,7 +237,7 @@ def test_roundtrip_uniaxial(fmt, model):
         got = p_ogden_cm([tags[f"c{i}"] for i in range(1, n + 1)], [tags[f"m{i}"] for i in range(1, n + 1)])
     else:
         got = EVAL[fmt](card, model)
-    tol = 2e-4 if fmt == "lsdyna" else 1e-6 if model.startswith("hyperfoam") else 1e-8  # LS-DYNA: 10-char fields
+    tol = 1e-6 if model.startswith("hyperfoam") else 1e-8
     if model.startswith("hyperfoam") and fmt == "ansys" and P[model]["nu"] == 0.0:
         tol = 1e-5  # beta = 0 is written as 1e-6 (Ansys divides by beta)
     np.testing.assert_allclose(got, ref, rtol=tol, atol=tol * np.max(np.abs(ref)))
@@ -313,3 +316,88 @@ def test_comsol_library_card_is_tagged_mpa():
 
     tags = _comsol_tags(get_card("natural-rubber-treloar-1944", "comsol"))
     assert "[Pa]" not in tags.values() and "[MPa]" in tags.values()
+
+
+# ------------------------------------------------ review H1/H3: every stored library model
+def _library_models():
+    yaml = pytest.importorskip("yaml")  # noqa: F841
+    from elastocard.library import list_entries, load_entry
+
+    out = []
+    for eid in list_entries():
+        c = load_entry(eid).get("cards") or {}
+        blocks = {None: c} if not c.get("subsets") else c["subsets"]
+        for sub, b in blocks.items():
+            for m, mb in (b.get("models") or {}).items():
+                if "params" in mb:
+                    out.append((eid, sub, m))
+    return out
+
+
+def test_every_stored_library_model_round_trips_in_every_format():
+    """Review H1: the printed card must reproduce the stored fit (LS-DYNA once lost 580 % on a cancelling Ogden)."""
+    from elastocard.library import get_card, load_entry
+
+    n = 0
+    for eid, sub, m in _library_models():
+        c = load_entry(eid)["cards"]
+        b = c if sub is None else c["subsets"][sub]
+        params = b["models"][m]["params"]
+        ref = nominal_stress(m, list(params.values()), "uniaxial", LAM)
+        ok = np.isfinite(ref)
+        for fmt in EVAL:
+            if m not in SUPPORT[fmt]:
+                continue
+            card = get_card(eid, fmt, model=m, subset=sub, prony=None)
+            if fmt == "febio" and m.startswith("ogden"):
+                tags = {k: float(v) for k, v in re.findall(r"<(\w+)>([^<]+)</\1>", card)}
+                k = len(params) // 2
+                got = p_ogden_cm([tags[f"c{i}"] for i in range(1, k + 1)], [tags[f"m{i}"] for i in range(1, k + 1)])
+            else:
+                got = EVAL[fmt](card, m)
+            # LS-DYNA: 10-character fields keep 6-9 digits (was 4-5: up to 580 % error on cancelling Ogden fits);
+            # where even that is not enough, the card must say so
+            tol = 1e-4 if fmt == "lsdyna" else 1e-5 if m.startswith("hyperfoam") else 1e-7
+            if fmt == "lsdyna" and "PRECISION WARNING" in card:
+                continue
+            np.testing.assert_allclose(got[ok], ref[ok], rtol=tol, atol=tol * np.max(np.abs(ref[ok])),
+                                       err_msg=f"{eid} {sub} {m} {fmt}")
+            n += 1
+    assert n > 50
+
+
+def test_fit_warnings_reach_the_card_header():
+    """Review H3: stored fit warnings are printed in the card."""
+    from elastocard.library import get_card, load_entry
+
+    for eid, sub, m in _library_models():
+        c = load_entry(eid)["cards"]
+        b = c if sub is None else c["subsets"][sub]
+        ws = b["models"][m].get("warnings") or []
+        if not ws or m not in SUPPORT["abaqus"]:
+            continue
+        card = get_card(eid, "abaqus", model=m, subset=sub)
+        for w in ws:
+            assert w[:60] in card, (eid, m, w)
+
+
+def test_fitresult_warnings_in_card():
+    from elastocard.fit import TestCurve, fit
+
+    lam = np.linspace(1.1, 3.0, 12)
+    r = fit(TestCurve("uniaxial", lam, nominal_stress("ogden1", [0.4, 2.5], "uniaxial", lam)), "ogden1")
+    card = export_card(r, "lsdyna")
+    assert "fitted to uniaxial data only" in card
+
+
+def test_lsdyna_keeps_digits_of_cancelling_moduli():
+    p = {"mu1": 924.123456789, "alpha1": 2.0012345, "mu2": -924.0987654321, "alpha2": 2.0, "mu3": 0.3, "alpha3": -2.0}
+    card = export_card("ogden3", "lsdyna", p)
+    ref = nominal_stress("ogden3", list(p.values()), "uniaxial", LAM)
+    np.testing.assert_allclose(eval_lsdyna(card, "ogden3"), ref, rtol=1e-4, atol=1e-4 * np.max(np.abs(ref)))
+
+
+def test_lsdyna_precision_warning_when_fields_are_too_narrow():
+    p = {"mu1": 5e4 + 0.123456789, "alpha1": 9.87654321, "mu2": -5e4, "alpha2": 9.8765, "mu3": 0.3, "alpha3": 2.0}
+    assert "PRECISION WARNING" in export_card("ogden3", "lsdyna", p)
+    assert "PRECISION WARNING" not in export_card("ogden2", "lsdyna", P["ogden2"])

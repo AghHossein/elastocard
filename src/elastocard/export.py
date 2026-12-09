@@ -131,7 +131,7 @@ def _header(ci: CardInput, fmt: str, cmt: str, notes: List[str]) -> str:
 
 
 def _fmt(v: float) -> str:
-    return f"{v:.10g}"
+    return f"{v:.15g}"
 
 
 def _lines(vals: List[float], per_line: int = 8) -> str:
@@ -377,18 +377,71 @@ def to_comsol(ci: CardInput) -> str:
 
 
 # ------------------------------------------------------------------- LS-DYNA
+def _num10(v: float) -> str:
+    """The most precise text of ``v`` that fits a 10-character LS-DYNA field (Fortran reads compact
+    exponents such as 1.23456e-5): 9 digits for 924.123457, 6 for -1.23457e-5."""
+    if v == 0:
+        return "0.0"
+    best = None
+    for d in range(10, 0, -1):
+        s = f"{v:.{d}g}"
+        if "e" in s:
+            m, e = s.split("e")
+            s = f"{m}e{int(e)}"
+        elif "." not in s:
+            s += "."
+        if len(s) <= 10:
+            best = s
+            break
+    if best is None:  # pragma: no cover - |v| beyond 1e+99
+        raise ValueError(f"{v} does not fit a 10-character field")
+    return best
+
+
 def _card(vals) -> str:
+    """One LS-DYNA data card, 8 fields x 10 characters, each value with as many digits as fit."""
     out = ""
     for v in vals:
-        s = v if isinstance(v, str) else f"{v:10.4g}" if isinstance(v, int) else f"{v:10.4E}"
-        if len(s) > 10:
-            s = f"{v:10.3E}"
+        s = v if isinstance(v, str) else str(v) if isinstance(v, int) else _num10(float(v))
         out += s.rjust(10)
     return out + "\n"
 
 
+LSDYNA_PRECISION_TOL = 1e-4
+
+
+def _lsdyna_precision_notes(ci: CardInput) -> List[str]:
+    """Stress error caused by the 10-character fields: the written (rounded) parameters are read back
+    and the nominal stress is compared with the fit on uniaxial 0.5-4, equibiaxial 0.7-2.5, pure shear 0.6-3."""
+    from .models import nominal_stress
+
+    r = lambda v: float(_num10(float(v)))
+    p = ci.params
+    if ci.model.startswith("ogden"):
+        q = {}
+        for i in range(1, len(ci.m.moduli) + 1):
+            a = r(p[f"alpha{i}"])
+            q[f"mu{i}"], q[f"alpha{i}"] = r(2 * p[f"mu{i}"] / p[f"alpha{i}"]) * a / 2, a
+    else:
+        q = {k: r(v) for k, v in p.items()}
+    err = 0.0
+    for mode, lo, hi in (("uniaxial", 0.5, 4.0), ("equibiaxial", 0.7, 2.5), ("pure_shear", 0.6, 3.0)):
+        lam = np.linspace(lo, hi, 60)
+        a = nominal_stress(ci.m, [p[k] for k in ci.m.params], mode, lam)
+        b = nominal_stress(ci.m, [q[k] for k in ci.m.params], mode, lam)
+        ok = np.isfinite(a) & np.isfinite(b)
+        if ok.any():
+            err = max(err, float(np.max(np.abs(a[ok] - b[ok])) / np.max(np.abs(a[ok]))))
+    if err > LSDYNA_PRECISION_TOL:
+        return [f"PRECISION WARNING: the 10-character fields change the stress by up to {100 * err:.3g} % of its "
+                "maximum (uniaxial 0.5-4, equibiaxial 0.7-2.5, pure shear 0.6-3): the fit's terms cancel; prefer a "
+                "card with fewer terms"]
+    return [f"rounding to 10-character fields changes the stress by at most {err:.1e} (relative to its maximum)"]
+
+
 def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
-    notes = ["PR = (3K - 2 mu0) / (2 (3K + mu0)); fixed format, 8 fields x 10 characters"]
+    notes = ["PR = (3K - 2 mu0) / (2 (3K + mu0)); fixed format, 8 fields x 10 characters, each value with as many "
+             "significant digits as fit (6-9)"]
     ci, conv = _as_long_term(ci)
     notes += conv
     K, mu0 = ci.bulk, ci.mu0
@@ -415,6 +468,7 @@ def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
         txt += "$#  alpha1    alpha2    alpha3    alpha4    alpha5    alpha6    alpha7    alpha8\n" + _card(als)
     else:
         raise UnsupportedModel(f"{ci.m.label}: not exported to LS-DYNA in v0.1 (*MAT_077 has no such form)")
+    notes += _lsdyna_precision_notes(ci)
     if ci.prony is not None:
         f = instantaneous_scale(ci.prony, ci.basis)
         G0 = mu0 * f
@@ -501,6 +555,11 @@ def stability_notes(modes: Dict) -> List[str]:
     return out
 
 
+def warning_notes(warnings) -> List[str]:
+    """Fit warnings as card-header lines (they must travel with the card)."""
+    return [f"FIT WARNING: {w}" for w in (warnings or [])]
+
+
 def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = None, **kw) -> str:
     """Export a material card.
 
@@ -517,7 +576,8 @@ def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = Non
     else:
         model, params = fit_or_model.model, fit_or_model.params
         if "notes" not in kw:
-            kw["notes"] = stability_notes(fit_or_model.stability.to_dict()["modes"])
+            kw["notes"] = (stability_notes(fit_or_model.stability.to_dict()["modes"])
+                           + warning_notes(fit_or_model.warnings))
     if model not in SUPPORT[fmt]:
         why = ""
         if model in _FOAM and fmt == "lsdyna":

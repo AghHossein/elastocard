@@ -127,6 +127,9 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
         kw["notes"] = stability_notes(block["models"][model]["drucker"])
         if model != block.get("recommended"):
             kw["notes"].insert(0, f"alternative card (recommended for this entry: {block.get('recommended')})")
+        from .export import warning_notes
+
+        kw["notes"] += warning_notes(block["models"][model].get("warnings"))
     kw.setdefault("units", "MPa (stress), mm or any consistent length, s")
     kw.setdefault("name", entry_id.upper().replace("-", "_")[:40])
     return export_card(model, fmt, block["models"][model]["params"], **kw)
