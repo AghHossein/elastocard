@@ -1,19 +1,41 @@
 # elastocard material library
 
+30 entries (v0.2): 1 natural rubber, 22 silicones from three labs (several grades appear from two or three labs, which shows lab-to-lab scatter), 2 magnetorheological elastomers, 2 TPUs, 2 foams and 1 hydrogel.
+
 Each `*.yaml` file contains one material from one source: the measured test curves, the source and licence, what we did to the raw data, and (once fitted) the material cards.
 
 | id | class | grade | tests | source (licence) |
 |---|---|---|---|---|
 | `natural-rubber-treloar-1944` | natural rubber | A | uniaxial, equibiaxial, pure shear | Treloar 1944 via Holthusen et al. 2026 (CC BY 4.0) |
-| `ecoflex-00-30-roels2025` | silicone | B | uniaxial tension (n=3) + compression (n=5) | Roels et al. 2025 (CC BY 4.0) |
-| `dragon-skin-30-roels2025` | silicone | B | uniaxial tension (n=4) + compression (n=5) | Roels et al. 2025 (CC BY 4.0) |
-| `mold-star-30-roels2025` | silicone | B | uniaxial tension (n=5) + compression (n=4) | Roels et al. 2025 (CC BY 4.0) |
-| `mold-max-14nv-roels2025` | silicone (tin-cure) | B | uniaxial tension (n=2) + compression (n=5) | Roels et al. 2025 (CC BY 4.0) |
-| `ecoflex-00-10-clemente2024` | silicone | C | uniaxial tension + compression (averages) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
-| `filaflex-60a-roels2025` | TPU | B | uniaxial tension (n=5) + compression (n=3) | Roels et al. 2025 (CC BY 4.0) |
-| `ninjatek-cheetah-roels2025` | TPU | B | uniaxial tension (n=5) + compression (n=3) | Roels et al. 2025 (CC BY 4.0) |
-| `pu-foam-ppi10-ruf2023` | foam (compressible) | C | uniaxial compression, loading + unloading | Ruf, Steeb et al. 2023, DaRUS (CC BY 4.0) |
-| `pva-hydrogel-schelkow2026` | hydrogel | C | uniaxial compression + 30 s relaxation | Schelkow et al. 2026 (CC BY 4.0) |
+| `dragon-skin-10-clemente2024` | silicone | C | tension (n=2), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `dragon-skin-10m-bernat2026` | silicone | B | tension (n=3) | Bernat et al. 2026 (CC BY 4.0) |
+| `dragon-skin-20-clemente2024` | silicone | C | tension (n=4), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `dragon-skin-20-roels2025` | silicone | B | tension (n=4), compression (n=6), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `dragon-skin-30-bernat2026` | silicone | B | tension (n=4) | Bernat et al. 2026 (CC BY 4.0) |
+| `dragon-skin-30-clemente2024` | silicone | C | tension, compression | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `dragon-skin-30-roels2025` | silicone | B | tension (n=4), compression (n=5), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `ecoflex-00-10-clemente2024` | silicone | C | tension (n=3), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `ecoflex-00-20-clemente2024` | silicone | C | tension (n=5), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `ecoflex-00-20-roels2025` | silicone | B | tension (n=6), compression (n=3), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `ecoflex-00-30-bernat2026` | silicone | B | tension (n=7) | Bernat et al. 2026 (CC BY 4.0) |
+| `ecoflex-00-30-clemente2024` | silicone | C | tension (n=5), compression (n=4) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `ecoflex-00-30-roels2025` | silicone | B | tension (n=3), compression (n=5), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `ecoflex-00-45-clemente2024` | silicone | C | tension (n=5), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `ecoflex-00-50-bernat2026` | silicone | B | tension (n=5) | Bernat et al. 2026 (CC BY 4.0) |
+| `ecoflex-00-50-clemente2024` | silicone | C | tension (n=5), compression (n=5) | Clemente & Lippi 2024, MAGNELIQ (CC BY 4.0) |
+| `ecoflex-00-50-roels2025` | silicone | B | tension (n=4), compression (n=3), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `mold-max-14nv-roels2025` | silicone | B | tension (n=2), compression (n=5), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `mold-star-15-bernat2026` | silicone | B | tension (n=5) | Bernat et al. 2026 (CC BY 4.0) |
+| `mold-star-30-bernat2026` | silicone | B | tension (n=5) | Bernat et al. 2026 (CC BY 4.0) |
+| `mold-star-30-roels2025` | silicone | B | tension (n=5), compression (n=4), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `smooth-sil-960-bernat2026` | silicone | B | tension (n=6) | Bernat et al. 2026 (CC BY 4.0) |
+| `ecoflex-00-30-cip30-bernat2026` | magnetorheological elastomer | C | tension (n=5) | Bernat et al. 2026 (CC BY 4.0) |
+| `ecoflex-00-30-cip70-bernat2026` | magnetorheological elastomer | C | tension (n=3) | Bernat et al. 2026 (CC BY 4.0) |
+| `filaflex-60a-roels2025` | TPU | B | tension (n=5), compression (n=3), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `ninjatek-cheetah-roels2025` | TPU | B | tension (n=5), compression (n=3), relaxation | Roels et al. 2025 (CC BY 4.0) |
+| `pu-foam-ppi10-ruf2023` | foam (compressible) | C | compression | Ruf, Steeb et al. 2023, DaRUS (CC BY 4.0) |
+| `vinyl-nitrile-foam-vn600-nist2022` | foam (compressible) | C | compression (n=3) | NIST, Landauer et al. 2022 (NIST data licence) |
+| `pva-hydrogel-schelkow2026` | hydrogel | C | compression (n=3), relaxation | Schelkow et al. 2026 (CC BY 4.0) |
 
 How the sources were chosen, and the ones left out: [`../docs/datasets.md`](../docs/datasets.md).
 
@@ -67,7 +89,8 @@ cards: {}                           # filled by `elastocard fit` / `export`: fit
 - `recommended`: only fits Drucker-stable in all three modes for 0.1 <= stretch <= 10 (and not ill-conditioned) qualify; among them the model with the fewest parameters within 10 % (or 0.5 point) of the best. Unstable fits stay as alternatives; their card headers print the stable ranges.
 - Each model block stores parameters, mu0, per-curve errors, Drucker stable ranges per mode, and warnings.
 - `ecoflex-00-10-clemente2024`: tension and compression fitted separately (`subsets`); the small-strain moduli differ by a factor of about 6, so there is no joint card.
-- `pu-foam-ppi10-ruf2023`: no card (compressible foam, needs a hyperfoam model: v0.2).
+- `pu-foam-ppi10-ruf2023`, `vinyl-nitrile-foam-vn600-nist2022`: no card (compressible foams need a hyperfoam model).
+- Entries added in v0.2 have `cards: {}` until `fit_entries.py` is rerun.
 - `pva-hydrogel-schelkow2026`: Prony series fitted to the 30 s relaxation hold (normalized by the first point); the ramp fit is treated as the instantaneous response, which is an approximation.
 
 ## Rebuilding the entries
@@ -80,4 +103,4 @@ python library/tools/build_entries.py --raw <folder with the raw downloads>
 The raw files are not redistributed in this repository. The entries contain re-sampled curves only, with attribution.
 
 ## Adding a material
-Only add data whose licence permits redistribution (CC BY, CC0, or public domain). Give the full citation and the attribution text, and list every processing step. Product names only identify the material that was tested. They imply no endorsement by the manufacturer and no affiliation with it.
+Only add data whose licence permits redistribution (CC BY, CC0, or public domain such as NIST data). Give the full citation and the attribution text, and list every processing step. Product names only identify the material that was tested. They imply no endorsement by the manufacturer and no affiliation with it.

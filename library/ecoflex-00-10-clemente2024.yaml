@@ -6,7 +6,7 @@ name: Ecoflex 00-10 (Clemente & Lippi 2024)
 material_class: silicone
 description: Extra-soft platinum-cure silicone (Smooth-On), one of the softest common casting silicones.
 grade: C
-grade_reason: Single averaged uniaxial curve without scatter; tension strain range looks inflated (see caveats).
+grade_reason: Averaged uniaxial curves without scatter; tension strain looks inflated (see caveats).
 compressible: false
 source:
   citation: Clemente, F., Lippi, G. (2024). Stress-strain curves of elastomers with different shore hardness. Zenodo.
@@ -50,12 +50,13 @@ tests:
 processing:
 - Used the published average sheet 'Ecoflex 00-10 avg' (strain m/m, stress Pa), split into compression (strain <
   0) and tension (strain >= 0).
-- Tension re-sampled on a 35-point strain grid (dense below 5 %), compression on 12 points; stress converted Pa
+- Tension re-sampled on a 35-point strain grid (dense below 10 %), compression on 12 points; stress converted Pa
   -> MPa; stress at zero strain set to 0.
 caveats:
-- Tension strains reach about 1500 %, roughly twice the elongation usually quoted for this grade. Strain was probably
-  computed from crosshead travel over a nominal gauge length (grip slip and shoulder deformation inflate it). Treat
-  the large-strain branch with care; the small-strain modulus is the more reliable part.
+- 'Tension and compression disagree: the small-strain secant modulus in compression is 3.5x the one in tension,
+  and tension strains reach 1504 %, well above the elongation usually quoted for this grade. Strain was probably
+  computed from crosshead travel over a nominal gauge length (grip slip and shoulder deformation inflate it), while
+  platen friction stiffens compression. Do not fit both branches together; prefer another source for design values.'
 - Stress measure assumed nominal (engineering).
 - 'Uniaxial only: check multi-mode stability of any fit.'
 cards:

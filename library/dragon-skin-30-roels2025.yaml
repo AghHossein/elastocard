@@ -53,6 +53,25 @@ tests:
     0.00733, 0.00642, 0.00375, 0.00372, 0.00238, 0.000525, 0.000282, 6.28e-05, 0.000165]
   note: 'Compression branch of the uniaxial mode (stretch < 1, negative nominal stress). Cylinder test: platen friction
     can stiffen the response.'
+relaxation:
+- mode: uniaxial
+  label: Dragon Skin 30 stress relaxation, compression held at 25.0 %
+  strain: -0.25
+  time_unit: s
+  stress_measure: nominal
+  stress_unit: MPa
+  n_specimens: 1
+  time: [0.0, 0.1, 0.1492, 0.2225, 0.3318, 0.4949, 0.7382, 1.101, 1.642, 2.45, 3.654, 5.45, 8.129, 12.12, 18.08,
+    26.97, 40.23, 60.01, 89.51, 133.5, 199.1, 297.0, 443.0, 660.8, 985.6, 1470.0, 2193.0, 3270.0, 4878.0, 7276.0,
+    10850.0]
+  stress: [-0.29956, -0.29259, -0.28376, -0.27004, -0.26851, -0.26824, -0.26787, -0.2675, -0.26715, -0.26676, -0.26634,
+    -0.26594, -0.26549, -0.26502, -0.26455, -0.26409, -0.26368, -0.26334, -0.26308, -0.26285, -0.26259, -0.26233,
+    -0.26206, -0.26175, -0.26144, -0.26109, -0.26067, -0.2603, -0.25991, -0.25942, -0.25936]
+  normalised: [1.0, 0.9767, 0.9473, 0.9015, 0.8964, 0.8955, 0.8942, 0.893, 0.8918, 0.8905, 0.8891, 0.8878, 0.8863,
+    0.8847, 0.8832, 0.8816, 0.8802, 0.8791, 0.8782, 0.8775, 0.8766, 0.8757, 0.8748, 0.8738, 0.8728, 0.8716, 0.8702,
+    0.869, 0.8677, 0.866, 0.8658]
+  note: t = 0 at the stress peak after a ~1 s ramp (with a few % strain overshoot) to the hold strain; Prony fits
+    should account for the finite ramp.
 processing:
 - 'Tension: each specimen file (strain %, stress MPa) cut to its monotone loading branch, strain/100.'
 - 'Zero offset removed per specimen: subtracted the first stress reading, taken before loading starts (offsets -0.0105
@@ -64,6 +83,9 @@ processing:
   deviation across specimens.
 - 'Compression: same treatment for 5 cylinders (loading branch to max strain, offset removed, mean on a common grid);
   converted to stretch = 1 - strain and negative nominal stress.'
+- 'Relaxation: single compression test; stress offset (first reading) removed; t = 0 set at the stress peak after
+  the strain settles at 25.0 %; stress re-sampled at 31 log-spaced times up to 10853 s as the median of raw points
+  within +-5 % of each time; ''normalised'' = stress / stress at t = 0.'
 caveats:
 - 'Stress measure assumed nominal (engineering): force / initial area, as is standard for these tests; confirm in
   the paper''s methods before high-accuracy use.'

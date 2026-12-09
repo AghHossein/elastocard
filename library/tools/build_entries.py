@@ -247,7 +247,47 @@ ROELS = {
                                "Very soft thermoplastic elastomer 3D-printing filament (Recreus), Shore 60A class."),
     "ninjatek-cheetah-roels2025": ("NinjaTek Cheetah", "TPU", "Cheetah",
                                    "Stiff TPU 3D-printing filament (NinjaTek), Shore 95A class."),
+    # added in v0.2
+    "ecoflex-00-20-roels2025": ("Ecoflex 00-20", "silicone", "Ecoflex 00-20",
+                                "Extra-soft platinum-cure silicone (Smooth-On)."),
+    "ecoflex-00-50-roels2025": ("Ecoflex 00-50", "silicone", "Ecoflex 00-50",
+                                "Soft platinum-cure silicone (Smooth-On), the stiffest Ecoflex grade."),
+    "dragon-skin-20-roels2025": ("Dragon Skin 20", "silicone", "Dragon Skin 20",
+                                 "Platinum-cure silicone (Smooth-On), Shore 20A class."),
 }
+
+
+def roels_relaxation(raw, prefix):
+    """Stress relaxation in compression (Roels et al.): ramp to ~25-30 % then hold ~3 h.
+    Returns a relaxation block or None."""
+    f = os.path.join(raw, "roels2025", "relaxation", "Stress relaxation", f"{prefix}-relaxation.csv")
+    if not os.path.exists(f):
+        return None, None
+    a = np.genfromtxt(f, delimiter=",", skip_header=1)
+    a = a[np.all(np.isfinite(a), axis=1)]
+    F, e, s, t = a.T  # N, % (compressive positive), MPa (compressive positive), s
+    s = s - s[0]  # zero offset: first reading, before loading
+    e_hold = float(np.median(e[t > t[-1] / 2]))  # held strain (the ramp overshoots, then settles)
+    i_set = int(np.argmax((t > t[np.argmax(e)]) & (np.abs(e - e_hold) < 0.05)))
+    i0 = i_set + int(np.argmax(s[i_set: i_set + 4000]))  # stress lags the strain: start at the stress peak
+    tt, ss = t[i0:] - t[i0], s[i0:]
+    grid = np.concatenate([[0.0], np.geomspace(0.1, tt[-1], 30)])
+    med = []
+    for g in grid:
+        m = (tt >= g / 1.05) & (tt <= g * 1.05) if g > 0 else (tt == 0)
+        med.append(float(np.median(ss[m])) if np.any(m) else float(np.interp(g, tt, ss)))
+    med = np.array(med)
+    block = {"mode": "uniaxial", "label": f"{prefix} stress relaxation, compression held at {e_hold:.1f} %",
+             "strain": float(f"{-e_hold / 100:.4f}"), "time_unit": "s", "stress_measure": "nominal",
+             "stress_unit": "MPa", "n_specimens": 1,
+             "time": r4(grid, 4), "stress": r4(-med), "normalised": r4(med / med[0], 4),
+             "note": "t = 0 at the stress peak after a ~1 s ramp (with a few % strain overshoot) to the hold "
+                     "strain; Prony fits should account for the finite ramp."}
+    proc = (f"Relaxation: single compression test; stress offset (first reading) removed; t = 0 set at the "
+            f"stress peak after the strain settles at {e_hold:.1f} %; stress re-sampled at 31 log-spaced times "
+            f"up to {tt[-1]:.0f} s as the median of raw points within +-5 % of each time; 'normalised' = "
+            "stress / stress at t = 0.")
+    return block, proc
 
 
 TRANSIENT = 0.01  # strain below which the Roels tension records show a machine start transient
@@ -307,6 +347,9 @@ def roels(raw, id_):
         processing.append(f"Compression: same treatment for {len(ccurves)} cylinders (loading branch to max strain, "
                           "offset removed, mean on a common grid); converted to stretch = 1 - strain and "
                           "negative nominal stress.")
+    relax, rproc = roels_relaxation(raw, prefix)
+    if relax:
+        processing.append(rproc)
     caveats = ["Stress measure assumed nominal (engineering): force / initial area, as is standard for these "
                "tests; confirm in the paper's methods before high-accuracy use.",
                "Small strains (below about 5 %) carry a slack 'toe' and load-cell resolution limits (most visible "
@@ -322,27 +365,59 @@ def roels(raw, id_):
         caveats.append("Tin-cure silicone: properties drift with age/humidity more than platinum-cure grades.")
     conditions = {"material": f"{name} as supplied, prepared per the paper", "temperature_C": None,
                   "rate": "see paper", "specimen": "dumb-bell (tension); cylinder (compression); see paper"}
+    if relax and cls == "TPU":
+        caveats.append(f"TPU relaxation is large (stress falls to {100 * relax['normalised'][-1]:.0f} % of its "
+                       "start value in 3 h): part of it is plastic flow, not linear viscoelasticity.")
     return base(id_, f"{name} (Roels et al. 2025)", cls, desc,
                 "B", "Uniaxial tension and compression with replicates; no biaxial or shear data.",
-                ROELS_SOURCE, conditions, tests, processing, caveats)
+                ROELS_SOURCE, conditions, tests, processing, caveats,
+                relaxation=[relax] if relax else None)
 
 
 # ----------------------------------------------------------------------------- 3 Clemente & Lippi 2024
-def clemente_ecoflex0010(raw):
-    w = read_xlsx(Path(raw, "clemente2024/x/Stress-strain.xlsx"))
-    a = np.array([r[:2] for r in w["Ecoflex 00-10 avg"][1:] if r and r[0] is not None], float)
-    e, s = a[:, 0], a[:, 1] / 1e6  # Pa -> MPa
+CLEMENTE = {  # id: (sheet name prefix, display name, description)
+    "ecoflex-00-10-clemente2024": ("Ecoflex 00-10", "Ecoflex 00-10",
+                                   "Extra-soft platinum-cure silicone (Smooth-On), one of the softest common casting silicones."),
+    "ecoflex-00-20-clemente2024": ("Ecoflex 00-20", "Ecoflex 00-20", "Extra-soft platinum-cure silicone (Smooth-On)."),
+    "ecoflex-00-30-clemente2024": ("Ecoflex 00-30", "Ecoflex 00-30", "Very soft platinum-cure silicone (Smooth-On)."),
+    "ecoflex-00-45-clemente2024": ("Ecoflex 00-45", "Ecoflex 00-45", "Soft platinum-cure silicone (Smooth-On), "
+                                   "Ecoflex 00-45 Near Clear grade class."),
+    "ecoflex-00-50-clemente2024": ("Ecoflex 00-50", "Ecoflex 00-50", "Soft platinum-cure silicone (Smooth-On)."),
+    "dragon-skin-10-clemente2024": ("DragonSkin 10", "Dragon Skin 10", "Platinum-cure silicone (Smooth-On), Shore 10A class."),
+    "dragon-skin-20-clemente2024": ("DragonSkin 20", "Dragon Skin 20", "Platinum-cure silicone (Smooth-On), Shore 20A class."),
+    "dragon-skin-30-clemente2024": ("DragonSkin 30", "Dragon Skin 30", "Platinum-cure silicone (Smooth-On), Shore 30A class."),
+}
+
+_CLEMENTE_BOOK = {}
+
+
+def clemente(raw, id_):
+    sheet, name, desc = CLEMENTE[id_]
+    if "w" not in _CLEMENTE_BOOK:
+        _CLEMENTE_BOOK["w"] = read_xlsx(Path(raw, "clemente2024/x/Stress-strain.xlsx"))
+    w = _CLEMENTE_BOOK["w"]
+    a = np.array([r[:2] for r in w[f"{sheet} avg"][1:] if r and r[0] is not None], float)
+    a = a[np.argsort(a[:, 0])]
+    e = a[:, 0]
     comp, ten = a[e <= 0], a[e >= 0]
-    ct = np.array(sorted(comp.tolist()))
-    gt = strain_grid(ten[:, 0].max(), 30)
-    st = np.interp(gt, ten[:, 0], ten[:, 1] / 1e6)
-    st[0] = 0.0
-    gc = np.linspace(ct[0, 0], 0, 13)[:-1]
-    sc = np.interp(gc, ct[:, 0], ct[:, 1] / 1e6)
-    tests = [test("uniaxial", "Ecoflex 00-10 uniaxial tension (average of 3)", gt, st, n=3,
-                  note="Average curve as published (sheet 'Ecoflex 00-10 avg'); scatter not given."),
-             test("uniaxial", "Ecoflex 00-10 uniaxial compression (average of 5)", gc, sc, n=5,
-                  note="Compression branch (stretch < 1). ASTM D575 cylinders; platen friction can stiffen.")]
+    n_t = sum(1 for k in (w.get(f"{sheet} tensile") or [[]])[0] if k and str(k).startswith("Strain"))
+    n_c = sum(1 for k in (w.get(f"{sheet} compression") or [[]])[0] if k and str(k).startswith("Strain"))
+    tests = []
+    if len(ten) > 2:
+        gt = strain_grid(ten[:, 0].max(), 30)
+        st = np.interp(gt, ten[:, 0], ten[:, 1] / 1e6)
+        st[0] = 0.0
+        tests.append(test("uniaxial", f"{name} uniaxial tension (average{f' of {n_t}' if n_t else ''})", gt, st, n=n_t or 1,
+                          note=f"Average curve as published (sheet '{sheet} avg'); scatter not given."))
+    if len(comp) > 2:
+        gc = np.linspace(comp[0, 0], 0, 13)[:-1]
+        sc = np.interp(gc, comp[:, 0], comp[:, 1] / 1e6)
+        tests.append(test("uniaxial", f"{name} uniaxial compression (average{f' of {n_c}' if n_c else ''})", gc, sc, n=n_c or 1,
+                          note="Compression branch (stretch < 1). ASTM D575 cylinders; platen friction can stiffen."))
+    # tension/compression consistency indicator (small-strain secant moduli)
+    Et = np.interp(0.2, ten[:, 0], ten[:, 1]) / 0.2 / 1e6 if len(ten) > 2 else np.nan
+    Ec = np.interp(-0.1, comp[:, 0], comp[:, 1]) / -0.1 / 1e6 if len(comp) > 2 else np.nan
+    ratio = Ec / Et
     source = {
         "citation": "Clemente, F., Lippi, G. (2024). Stress-strain curves of elastomers with different shore "
                     "hardness. Zenodo. MAGNELIQ project (EU H2020, grant agreement 899285).",
@@ -353,23 +428,33 @@ def clemente_ecoflex0010(raw):
                                            "(H2020, GA #899285)."),
         "retrieved": RETRIEVED,
     }
-    conditions = {"material": "Ecoflex 00-10 (Smooth-On), platinum-cure silicone", "temperature_C": None,
+    conditions = {"material": f"{name} (Smooth-On), platinum-cure silicone", "temperature_C": None,
                   "rate": "see dataset description", "machine": "Instron 5965, 1 kN load cell",
                   "specimen": "ISO 37 dumb-bell type 2 (tension); ASTM D575 cylinder (compression)"}
-    return base("ecoflex-00-10-clemente2024", "Ecoflex 00-10 (Clemente & Lippi 2024)", "silicone",
-                "Extra-soft platinum-cure silicone (Smooth-On), one of the softest common casting silicones.",
-                "C", "Single averaged uniaxial curve without scatter; tension strain range looks inflated (see caveats).",
+    inflated = ratio > 2.5
+    caveats = []
+    if inflated:
+        caveats.append(
+            f"Tension and compression disagree: the small-strain secant modulus in compression is {ratio:.1f}x the "
+            "one in tension, and tension strains reach "
+            f"{100 * ten[:, 0].max():.0f} %, well above the elongation usually quoted for this grade. Strain was "
+            "probably computed from crosshead travel over a nominal gauge length (grip slip and shoulder "
+            "deformation inflate it), while platen friction stiffens compression. Do not fit both branches "
+            "together; prefer another source for design values.")
+    else:
+        caveats.append(f"Tension/compression secant-modulus ratio {ratio:.1f}: consistent within the usual "
+                       "friction effect in compression.")
+    caveats += ["Stress measure assumed nominal (engineering).",
+                "Uniaxial only: check multi-mode stability of any fit."]
+    return base(id_, f"{name} (Clemente & Lippi 2024)", "silicone", desc,
+                "C", ("Averaged uniaxial curves without scatter; tension strain looks inflated (see caveats)."
+                      if inflated else "Averaged uniaxial curves without scatter."),
                 source, conditions, tests,
-                ["Used the published average sheet 'Ecoflex 00-10 avg' (strain m/m, stress Pa), split into "
+                [f"Used the published average sheet '{sheet} avg' (strain m/m, stress Pa), split into "
                  "compression (strain < 0) and tension (strain >= 0).",
-                 "Tension re-sampled on a 35-point strain grid (dense below 5 %), compression on 12 points; "
+                 "Tension re-sampled on a 35-point strain grid (dense below 10 %), compression on 12 points; "
                  "stress converted Pa -> MPa; stress at zero strain set to 0."],
-                ["Tension strains reach about 1500 %, roughly twice the elongation usually quoted for this grade. "
-                 "Strain was probably computed from crosshead travel over a nominal gauge length (grip "
-                 "slip and shoulder deformation inflate it). Treat the large-strain branch with care; the "
-                 "small-strain modulus is the more reliable part.",
-                 "Stress measure assumed nominal (engineering).",
-                 "Uniaxial only: check multi-mode stability of any fit."])
+                caveats)
 
 
 # ----------------------------------------------------------------------------- 4 Ruf et al. foam
@@ -499,14 +584,168 @@ def schelkow_pva(raw):
                 relaxation=relaxation)
 
 
+# ----------------------------------------------------------------------------- 6 Bernat et al. 2026 (MRE)
+BERNAT = {  # id: (folder, filler, content, display name, class, description)
+    "ecoflex-00-30-bernat2026": ("Ecoflex 00-30", "pure", "0", "Ecoflex 00-30", "silicone",
+                                 "Very soft platinum-cure silicone (Smooth-On), unfilled reference of an MRE study."),
+    "ecoflex-00-50-bernat2026": ("Ecoflex 00-50", "pure", "0", "Ecoflex 00-50", "silicone",
+                                 "Soft platinum-cure silicone (Smooth-On), unfilled reference of an MRE study."),
+    "dragon-skin-10m-bernat2026": ("Dragon Skin 10M", "pure", "0", "Dragon Skin 10 Medium", "silicone",
+                                   "Platinum-cure silicone (Smooth-On), Shore 10A class, unfilled."),
+    "dragon-skin-30-bernat2026": ("Dragon Skin 30", "pure", "0", "Dragon Skin 30", "silicone",
+                                  "Platinum-cure silicone (Smooth-On), Shore 30A class, unfilled."),
+    "mold-star-15-bernat2026": ("Mold Star 15", "pure", "0", "Mold Star 15", "silicone",
+                                "Platinum-cure moulding silicone (Smooth-On), Shore 15A class, unfilled."),
+    "mold-star-30-bernat2026": ("Mold Star 30", "pure", "0", "Mold Star 30", "silicone",
+                                "Platinum-cure moulding silicone (Smooth-On), Shore 30A class, unfilled."),
+    "smooth-sil-960-bernat2026": ("Smooth Sil 960", "pure", "0", "Smooth-Sil 960", "silicone",
+                                  "Stiff platinum-cure silicone (Smooth-On), Shore 60A class, unfilled."),
+    "ecoflex-00-30-cip30-bernat2026": ("Ecoflex 00-30", "CIP", "30", "Ecoflex 00-30 + carbonyl iron (content 30)",
+                                       "magnetorheological elastomer",
+                                       "Ecoflex 00-30 filled with carbonyl iron powder (CIP): a soft magnetoactive elastomer."),
+    "ecoflex-00-30-cip70-bernat2026": ("Ecoflex 00-30", "CIP", "70", "Ecoflex 00-30 + carbonyl iron (content 70)",
+                                       "magnetorheological elastomer",
+                                       "Ecoflex 00-30 highly filled with carbonyl iron powder (CIP)."),
+}
+
+BERNAT_SOURCE = {
+    "citation": "Bernat, J., Hein, W., Gajewski, P., Marcinkowska, A. (2026). The dataset of mechanical and "
+                "magnetic testing of magnetorheological elastomer samples. Zenodo. National Science Centre Poland, "
+                "project 2024/53/B/ST7/01540.",
+    "doi": "10.5281/zenodo.20043176",
+    "url": "https://doi.org/10.5281/zenodo.20043176",
+    "licence": dict(CC_BY, attribution="Data: Bernat, Hein, Gajewski and Marcinkowska (2026), Zenodo "
+                                       "10.5281/zenodo.20043176, CC BY 4.0."),
+    "retrieved": "2026-12-09",
+}
+
+
+def bernat(raw, id_):
+    import json
+    folder, filler, content, name, cls, desc = BERNAT[id_]
+    files = sorted(glob.glob(os.path.join(raw, "bernat2026", "x", "mechanical", folder,
+                                          f"{folder}#{filler}#{content}#try_*.json")))
+    curves, E, offs = [], [], []
+    for f in files:
+        d = json.load(open(f, encoding="utf-8"))
+        e = np.asarray(d["StrainEngineering"], float)
+        sig = np.asarray(d["StressTrue"], float)
+        off = float(sig[0])
+        P = (sig - off) / (1.0 + e)  # true -> nominal, incompressible: P = sigma / lambda
+        e, P = loading_branch(e, P)
+        keep = e > 0
+        curves.append((np.concatenate([[0.0], e[keep]]), np.concatenate([[0.0], P[keep]])))
+        E.append(float(d["YoungModulus"]))
+        offs.append(off)
+    g, m, sd = average_specimens(curves)
+    tests = [test("uniaxial", f"{name} uniaxial tension (mean of {len(curves)})", g, m, sd, len(curves))]
+    conditions = {"material": f"{folder} (Smooth-On)" + ("" if filler == "pure" else
+                  f", filled with {filler} at content level {content} (units as in the dataset; the paper is under review)"),
+                  "temperature_C": None, "rate": "see dataset/paper (under review)", "specimen": "see dataset/paper",
+                  "young_modulus_reported_MPa": r4([float(np.mean(E))], 4)[0]}
+    processing = [
+        f"Each of {len(curves)} specimen files (engineering strain, TRUE stress in MPa) converted to nominal stress "
+        "P = (sigma_true - sigma_0) / (1 + strain), i.e. assuming incompressibility; sigma_0 = first reading "
+        f"(offsets {min(offs):.4f} to {max(offs):.4f} MPa).",
+        "Cut to the monotone loading branch; averaged on a common strain grid up to the smallest failure strain "
+        f"({100*g[-1]:.0f} %); stress_std = sample standard deviation across specimens.",
+        f"Reported Young's modulus (dataset field 'YoungModulus', mean of specimens) kept in conditions: "
+        f"{np.mean(E):.4g} MPa.",
+    ]
+    caveats = ["The dataset gives true stress; the true-to-nominal conversion assumes incompressibility (exact if "
+               "the authors computed true stress the same way; filled MREs may deviate slightly).",
+               "Uniaxial tension only: check multi-mode stability of any fit.",
+               "Details of specimen geometry, rate and cure are in a paper under review (not yet available)."]
+    if filler != "pure":
+        caveats.append("Filler content unit (wt % or vol %) is not stated in the dataset record; treat the number as "
+                       "a label until the paper is published. Filled elastomers show Mullins softening; this is "
+                       "first-loading data.")
+    grade = "B" if filler == "pure" else "C"
+    return base(id_, f"{name} (Bernat et al. 2026)", cls, desc, grade,
+                ("Uniaxial tension with replicates; no compression, biaxial or shear data." if grade == "B" else
+                 "Uniaxial tension with replicates, but filler content units not yet documented."),
+                BERNAT_SOURCE, conditions, tests, processing, caveats)
+
+
+# ----------------------------------------------------------------------------- 7 NIST foam (Landauer et al.)
+def nist_vn01(raw):
+    import csv
+    base_dir = os.path.join(raw, "nist_mds2_2606", "qs")
+    H, L, W = 19.0, 32.0, 32.0  # nominal specimen size, mm (VN01_notes_quasistatic.txt)
+    A0 = L * W
+    load, unload, pre = [], [], []
+    for k in ("00", "01", "02"):
+        rows = list(csv.reader(open(os.path.join(base_dir, f"QS06_{k}.csv"), encoding="utf-8-sig")))
+        dat = np.array([[float(x) for x in r[:3]] for r in rows[8:] if r and r[0].strip()])
+        t, u, F = dat.T
+        F0 = float(np.median(F[:5]))
+        pre.append(F0)
+        i = int(np.argmax(-u))
+        d, f = loading_branch(-u[: i + 1], -(F[: i + 1] - F0))
+        load.append((d / H, f / A0))
+        du, fu = -u[i:], -(F[i:] - F0)
+        unload.append((du[::-1] / H, fu[::-1] / A0))
+    g, m, sd = average_specimens(load)
+    order = np.argsort(-g)
+    tests = [test("uniaxial", "Vinyl-nitrile foam VN600 compression, loading (mean of 3 runs, 1 specimen)",
+                  -g[order], -m[order], sd[order], 3,
+                  note="Compression (stretch < 1). Compressible closed-cell foam: use a compressible foam model.")]
+    gu = np.linspace(0, min(c[0].max() for c in unload), 16)
+    U = np.array([np.interp(gu, np.maximum.accumulate(c[0]), c[1]) for c in unload]).mean(0)
+    tests.append({"mode": "uniaxial", "label": "Vinyl-nitrile foam VN600 compression, unloading (mean of 3 runs)",
+                  "stress_measure": "nominal", "stress_unit": "MPa", "n_specimens": 3,
+                  "stretch": r4(1 - gu, 6), "stress": r4(-U),
+                  "note": "Unloading branch, for hysteresis only; do not fit a hyperelastic card to it."})
+    source = {
+        "citation": "Landauer, A.K., Kafka, O.L., Moser, N.H., Forster, A.M. (2022). A Materials Database for "
+                    "Elastomeric Foam Impact Mitigating Materials. National Institute of Standards and Technology. "
+                    "Paper: Landauer et al., Sci. Data 10, 356 (2023).",
+        "doi": "10.18434/mds2-2606",
+        "url": "https://doi.org/10.18434/mds2-2606",
+        "paper_doi": "10.1038/s41597-023-02092-4",
+        "licence": {"spdx": "LicenseRef-NIST-data", "url": "https://www.nist.gov/open/license",
+                    "attribution": "Data: National Institute of Standards and Technology (NIST), Landauer, Kafka, "
+                                   "Moser and Forster (2022), doi:10.18434/mds2-2606. Modified by elastocard on "
+                                   "2026-12-09: re-sampled and averaged (see 'processing').",
+                    "note": "Work of US federal employees: not subject to copyright in the US (17 U.S.C. 105); NIST "
+                            "grants a worldwide royalty-free right to publish, modify and distribute, asking for "
+                            "acknowledgement of NIST and a notice of changes (license.txt in the dataset)."},
+        "retrieved": "2026-12-09",
+    }
+    conditions = {"material": "closed-cell vinyl-nitrile foam (Dertex Impax VN600 class; probably NBR/PVC blend), "
+                              "density 0.09-0.12 g/cm3 (supplier)",
+                  "temperature_C": None, "rate": "nominal engineering strain rate 1e-4 1/s",
+                  "lubrication": "graphite + grease", "machine": "MTS electromechanical frame, 445 N load cell",
+                  "specimen": "bandsaw-cut block, nominal H 19 x L 32 x W 32 mm (batch 1, specimen 3)"}
+    return base("vinyl-nitrile-foam-vn600-nist2022", "Vinyl-nitrile closed-cell foam VN600 (NIST, Landauer et al.)",
+                "foam",
+                "Closed-cell impact-protection foam (helmet-liner type): linear, plateau and densification in "
+                "quasi-static compression, with hysteresis.",
+                "C", "One specimen tested three times (1.75 h rest), nominal geometry, one mode.",
+                source, conditions, tests,
+                [f"Nominal stress = -(F - F0) / A0, A0 = 32 x 32 mm (nominal); F0 = median of the first five load "
+                 f"readings (preload {min(pre):.2f} to {max(pre):.2f} N, removed); strain = crosshead travel / 19 mm.",
+                 "Loading branch of each of the three runs averaged on a common strain grid; stress_std across runs.",
+                 "Unloading branch averaged the same way (16 points).",
+                 "The DIC strain fields and measured dimensions (in the dataset's .mat files) were not used."],
+                ["Nominal dimensions used; the measured ones (stored in the DIC metadata) differ slightly.",
+                 "Three runs on the same specimen: scatter reflects repeatability, not specimen-to-specimen variation; "
+                 "runs 2-3 may include residual softening.",
+                 "Crosshead strain includes machine compliance (small for this soft foam).",
+                 "Compressible material: incompressible hyperelastic fits are not meaningful.",
+                 "Intermediate-rate tests (1e-2 to 10 1/s) exist in the same dataset and are not yet included."],
+                compressible=True)
+
+
 # ----------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--raw", required=True)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1]))
     a = ap.parse_args()
-    entries = [treloar(a.raw)] + [roels(a.raw, k) for k in ROELS] + [clemente_ecoflex0010(a.raw),
-                                                                     ruf_foam(a.raw), schelkow_pva(a.raw)]
+    entries = ([treloar(a.raw)] + [roels(a.raw, k) for k in ROELS] + [clemente(a.raw, k) for k in CLEMENTE]
+               + [ruf_foam(a.raw), schelkow_pva(a.raw)] + [bernat(a.raw, k) for k in BERNAT]
+               + [nist_vn01(a.raw)])
     for e in entries:
         p = dump(e, a.out)
         print(f"{p}  grade {e['grade']}  tests {[t['label'] for t in e['tests']]}")

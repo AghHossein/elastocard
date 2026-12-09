@@ -53,6 +53,25 @@ tests:
     0.0827, 0.0421, 0.0415, 0.006, 0.00584, 1.49e-05]
   note: 'Compression branch of the uniaxial mode (stretch < 1, negative nominal stress). Cylinder test: platen friction
     can stiffen the response.'
+relaxation:
+- mode: uniaxial
+  label: Cheetah stress relaxation, compression held at 25.0 %
+  strain: -0.25
+  time_unit: s
+  stress_measure: nominal
+  stress_unit: MPa
+  n_specimens: 1
+  time: [0.0, 0.1, 0.1492, 0.2225, 0.3318, 0.4949, 0.7382, 1.101, 1.642, 2.45, 3.654, 5.45, 8.129, 12.12, 18.08,
+    26.97, 40.23, 60.01, 89.51, 133.5, 199.1, 297.0, 443.0, 660.8, 985.6, 1470.0, 2193.0, 3271.0, 4878.0, 7276.0,
+    10850.0]
+  stress: [-7.7091, -7.7022, -7.6921, -7.6795, -7.6615, -7.6299, -7.589, -7.5423, -7.4843, -7.4159, -7.3412, -7.2609,
+    -7.1777, -7.0925, -7.0064, -6.9198, -6.8333, -6.7478, -6.6621, -6.5757, -6.4888, -6.4017, -6.3131, -6.2256,
+    -6.1374, -6.0476, -5.9589, -5.8713, -5.7734, -5.681, -5.5947]
+  normalised: [1.0, 0.9991, 0.9978, 0.9962, 0.9938, 0.9897, 0.9844, 0.9784, 0.9708, 0.962, 0.9523, 0.9419, 0.9311,
+    0.92, 0.9088, 0.8976, 0.8864, 0.8753, 0.8642, 0.853, 0.8417, 0.8304, 0.8189, 0.8076, 0.7961, 0.7845, 0.773,
+    0.7616, 0.7489, 0.7369, 0.7257]
+  note: t = 0 at the stress peak after a ~1 s ramp (with a few % strain overshoot) to the hold strain; Prony fits
+    should account for the finite ramp.
 processing:
 - 'Tension: each specimen file (strain %, stress MPa) cut to its monotone loading branch, strain/100.'
 - 'Zero offset removed per specimen: subtracted the first stress reading, taken before loading starts (offsets -0.3807
@@ -65,6 +84,9 @@ processing:
   deviation across specimens.
 - 'Compression: same treatment for 3 cylinders (loading branch to max strain, offset removed, mean on a common grid);
   converted to stretch = 1 - strain and negative nominal stress.'
+- 'Relaxation: single compression test; stress offset (first reading) removed; t = 0 set at the stress peak after
+  the strain settles at 25.0 %; stress re-sampled at 31 log-spaced times up to 10853 s as the median of raw points
+  within +-5 % of each time; ''normalised'' = stress / stress at t = 0.'
 caveats:
 - 'Stress measure assumed nominal (engineering): force / initial area, as is standard for these tests; confirm in
   the paper''s methods before high-accuracy use.'
@@ -75,6 +97,8 @@ caveats:
   be checked for Drucker stability.'
 - 'TPUs yield and show strong hysteresis and set: a hyperelastic card describes the first monotonic loading only,
   not unloading or cyclic behaviour.'
+- 'TPU relaxation is large (stress falls to 73 % of its start value in 3 h): part of it is plastic flow, not linear
+  viscoelasticity.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
   date: '2026-12-09'
