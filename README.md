@@ -4,11 +4,12 @@
 
 elastocard fits hyperelastic and viscoelastic models to your stress–strain data and checks that the fit is stable. It then writes the material card for your FE code. It ships with a small library of openly licensed test data, and an AI agent can drive it through an MCP server.
 
-- **Fit:** Neo-Hookean, Mooney-Rivlin (2/3/5), Yeoh, Ogden (N = 1–3), Arruda-Boyce, Gent. Prony series for relaxation. One or several test modes: uniaxial (tension and compression), equibiaxial, pure shear.
+- **Fit:** Neo-Hookean, Mooney-Rivlin (2/3/5), Yeoh, Ogden (N = 1–3), Arruda-Boyce, Gent; Hyperfoam (N = 1–3) for compressible foams. Prony series for relaxation. One or several test modes: uniaxial (tension and compression), equibiaxial, pure shear. With several models, one rule picks the card: the fewest parameters within 10 % of the best error among stable, well-conditioned fits.
+- **Input checks:** percent strain given as stretch, compression entered as positive stress, true instead of nominal stress, mixed stress units, decimal commas: each is converted, flagged or refused with a message saying what to fix.
 - **Check:** error per test mode, and Drucker stability over stretch 0.1–10 in all three modes, not only where you have data. You get a warning when a fit rests on a single mode.
-- **Export:** Abaqus (`*HYPERELASTIC`, `*VISCOELASTIC`), Ansys MAPDL (`TB,HYPER`, `TB,PRONY`), COMSOL (parameter file), LS-DYNA (`*MAT_HYPERELASTIC_RUBBER`, `*MAT_OGDEN_RUBBER`), CalculiX, FEBio. Each card header names the manual section it follows, the conversion applied, the units, the Drucker-stable range and how far the format has been verified (table below).
+- **Export:** Abaqus (`*HYPERELASTIC`, `*HYPERFOAM`, `*VISCOELASTIC`), Ansys MAPDL (`TB,HYPER`, `TB,PRONY`), COMSOL (parameter file with unit tags), LS-DYNA (`*MAT_HYPERELASTIC_RUBBER`, `*MAT_OGDEN_RUBBER`), CalculiX, FEBio. Each card header names the manual section it follows, the conversion applied, the units, the Drucker-stable range and how far the format has been verified (table below).
 - **Verify:** for CalculiX, `elastocard check` runs the exported card on one element (uniaxial, equibiaxial, pure shear; tension and compression) and compares the stress with the fit. All supported models and all library cards agree to better than 0.1 %.
-- **Library:** 10 materials (natural rubber, silicones, TPU, foam, hydrogel) with source, licence and data quality grade. See [library/](library/).
+- **Library:** 30 entries from five open datasets (natural rubber, silicones, TPU, two foams, hydrogel) with source, licence and data quality grade, installed with the package. See [library/](library/).
 - **MCP server:** `search_materials`, `get_card`, `fit_curves`, `export_card`, `check_stability` (`pip install -e ".[mcp]"`, then run `elastocard-mcp` over stdio).
 
 Apache-2.0. Python ≥ 3.10. The core needs only numpy and scipy.
@@ -32,24 +33,25 @@ print(res.summary())
 ```
 
 ```
-Ogden N=3: mu1 = 0.0160594, alpha1 = -1.84863, mu2 = 0.36258, alpha2 = 1.48518, mu3 = 0.00258481, alpha3 = 5.02657
-  initial shear modulus mu0 = 0.381224
-  uniaxial     n= 13  rms rel err   2.84 %  max   4.87 %  R2 0.99663
-  equibiaxial  n= 13  rms rel err   1.93 %  max   3.43 %  R2 0.99899
-  pure_shear   n= 13  rms rel err   3.48 %  max   9.26 %  R2 0.99848
+Ogden N=3: mu1 = 0.00843544, alpha1 = -2.11006, mu2 = 0.371542, alpha2 = 1.6508, mu3 = 0.000607157, alpha3 = 5.7874
+  initial shear modulus mu0 = 0.380584
+  errors relative to each curve's maximum stress
+  uniaxial     n= 13  rms err   1.39 %  max   2.85 %  R2 0.99765
+  equibiaxial  n= 13  rms err   0.77 %  max   1.57 %  R2 0.99936
+  pure_shear   n= 13  rms err   0.85 %  max   1.99 %  R2 0.99927
 Drucker stability, ogden3, stretch 0.1-10:
   uniaxial    : stable over the whole range
   equibiaxial : stable over the whole range
   pure_shear  : stable over the whole range
 ```
 
-The same fit from the command line works on your own CSV files. Each file has two columns, stretch (or strain, with `--x strain`) and nominal stress:
+The same fit from the command line works on your own CSV files. Each file has two columns: stretch or strain, then stress. A header such as `strain,nominal_stress_MPa` tells elastocard what the columns are (strain, strain in %, stretch; true or nominal stress; the unit); without one, use `--x` and `--stress`. The example files ship with the repository:
 
 ```bash
-elastocard fit uniaxial:ut.csv equibiaxial:et.csv -m all
+elastocard fit uniaxial:examples/data/dragon_skin_30_tension.csv uniaxial:examples/data/dragon_skin_30_compression.csv -m all
 ```
 
-With `-m all`, every model is fitted and compared on error and stability.
+With `-m all`, every model is fitted and compared on error and stability, and the recommended one is marked. Errors are relative to each curve's maximum stress (`--error relative` gives pointwise errors).
 
 ## Why another fitting tool?
 - **Stability is checked, not assumed.** A Mooney-Rivlin or Ogden fit that looks good on uniaxial data can turn unstable in biaxial or shear loading, and your FE run then fails or gives nonsense far from the test data. elastocard checks the Drucker condition over a wide stretch range in all three modes. When the best fit is unstable, it reports this and prefers a stable fit.
@@ -62,17 +64,19 @@ With `-m all`, every model is fitted and compared on error and stability.
 | Material | Class | Grade | Data |
 |---|---|---|---|
 | Natural rubber (Treloar 1944) | natural rubber | A | uniaxial, equibiaxial, pure shear |
-| Ecoflex 00-30, Dragon Skin 30, Mold Star 30, Mold Max 14NV | silicone | B | uniaxial tension + compression, replicates |
-| Ecoflex 00-10 | silicone | C | uniaxial tension + compression (averages) |
-| Filaflex 60A, NinjaTek Cheetah | TPU | B | uniaxial tension + compression, replicates |
-| Open-cell PU foam, 10 PPI | foam | C | uniaxial compression, loading/unloading |
+| Ecoflex 00-20/00-30/00-50, Dragon Skin 20/30, Mold Star 30, Mold Max 14NV (Roels et al.) | silicone | B | uniaxial tension + compression, replicates, 3 h compression relaxation |
+| Ecoflex 00-30/00-50, Dragon Skin 10 Medium/30, Mold Star 15/30, Smooth-Sil 960 (Bernat et al.) | silicone | B | uniaxial tension, replicates |
+| Ecoflex 00-10/00-20/00-30/00-45/00-50, Dragon Skin 10/20/30 (Clemente et al.) | silicone | C | uniaxial tension + compression (averages) |
+| Ecoflex 00-30 with carbonyl iron, two filler contents (Bernat et al.) | magnetorheological elastomer | C | uniaxial tension |
+| Filaflex 60A, NinjaTek Cheetah | TPU | B | uniaxial tension + compression, replicates, relaxation |
+| Open-cell PU foam, 10 PPI; vinyl nitrile foam VN600 (NIST) | foam | C | uniaxial compression, loading/unloading |
 | Freeze–thaw PVA hydrogel | hydrogel | C | compression + stress relaxation |
 
 - **Grade A:** three deformation modes on one material.
 - **Grade B:** one mode, with replicate specimens.
 - **Grade C:** one mode, with caveats. Read the entry before use.
 
-All data is CC BY 4.0, from the sources listed in [docs/datasets.md](docs/datasets.md). Product names only identify the tested material. They imply no endorsement by the manufacturer and no affiliation with it. Batch, cure and test rate change the result, so treat each card as "this lab, this batch" and use your own tests for design decisions.
+All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources listed in [docs/datasets.md](docs/datasets.md). Product names only identify the tested material. They imply no endorsement by the manufacturer and no affiliation with it. Batch, cure and test rate change the result, so treat each card as "this lab, this batch" and use your own tests for design decisions. The library shows how large this is: for the same grade, the initial shear modulus differs between labs by up to about 1.6x (Ecoflex 00-30: 0.035–0.054 MPa in three labs; Dragon Skin 30: 0.28–0.46 MPa). Entries whose tension and compression data give inconsistent moduli (most Clemente et al. entries) have separate tension and compression cards instead of one joint card.
 
 **Contributing data:** if you have openly licensed curves (CC BY or CC0), open an issue or a pull request following [library/README.md](library/README.md).
 
@@ -80,17 +84,17 @@ All data is CC BY 4.0, from the sources listed in [docs/datasets.md](docs/datase
 
 | Format | Status | Basis |
 |---|---|---|
-| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73) |
-| Ansys MAPDL | manual-checked | TBDATA orders and energy formulas read from the 2025 R2 Material and Theory References. The Theory Reference gives 19/7050 for the 4th Arruda-Boyce coefficient (others: 19/7000); the stress difference is < 0.2 % for λL ≥ 2, λ ≤ 4. `TB,PRONY` data order not yet confirmed |
-| COMSOL | manual-checked | parameter names from the 6.3 documentation; Ogden normalization from COMSOL's own published stress formula. Viscoelastic branch convention not yet confirmed |
+| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73; `*HYPERFOAM` sec. 7.74) |
+| Ansys MAPDL | manual-checked | TBDATA orders and energy formulas (incl. `TB,HYPER,,,,FOAM`) read from the 2025 R2 Material and Theory References. The Theory Reference gives 19/7050 for the 4th Arruda-Boyce coefficient (others: 19/7000); the stress difference is < 0.2 % for λL ≥ 2, λ ≤ 4. `TB,PRONY` data order (a_i, τ_i, relative to the instantaneous moduli) confirmed |
+| COMSOL | manual-checked | parameter names and Storakers foam form from the 6.3 documentation; Ogden normalization from COMSOL's own published stress formula. Viscoelastic branches: the parent material is the long-term response, energy factors β_m = g_m/g_∞ (confirmed) |
 | Abaqus | **unverified** | syntax identical to the run-checked CalculiX card (CalculiX follows Abaqus), but no Abaqus manual or licence was available to us |
-| LS-DYNA | **unverified** | `*MAT_077_H` card layout confirmed from an LS-DYNA training document; the Ogden μ normalization of `*MAT_077_O` and the viscoelastic cards could not be checked against the manual |
-| FEBio | **format checked against manual, not run** | XML tags from the FEBio 3.4 user manual; FEBio was not available to run (no public binary without registration, no compiler for a source build here) |
+| LS-DYNA | **unverified** | `*MAT_077_H` card layout confirmed from an LS-DYNA training document; the Ogden μ normalization of `*MAT_077_O` and the viscoelastic cards could not be checked against the manual. Fields are 10 characters wide: the exporter re-reads its rounded values and warns in the header if the stress changes by more than 1e-4. No foam card |
+| FEBio | **format checked against manual, not run** | XML tags from the FEBio 3.4 user manual; FEBio was not available to run (no public binary without registration, no compiler for a source build here). No foam card |
 
 If you have Abaqus, LS-DYNA or FEBio, running `elastocard export <format> --entry natural-rubber-treloar-1944` through a one-element test and reporting the result is the most useful contribution right now.
 
 ## Status
-v0.1: fitting, Prony series, Drucker stability, per-mode errors, CSV input, exporters for six codes, CalculiX checks, the library with fitted cards, and the MCP server all work. Not in v0.1: compressible foams (hyperfoam), anisotropy, Mullins effect. See [CHANGELOG.md](CHANGELOG.md).
+v0.2 (in progress): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence and citation
 Code: Apache-2.0. Library data: from the original authors under their licences (CC BY 4.0; the NIST foam entry under the NIST data licence, public domain in the US); each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.

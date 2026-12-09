@@ -7,8 +7,8 @@ incompressible.
 Method
 ------
 * Residual of point i of curve k: (P_model - P_i) / s_i / sqrt(n_k), with
-  s_i = max(|P_i|, floor * max_k |P|) for the default ``error="relative"`` and
-  s_i = max_k |P| for ``error="absolute"``. Dividing by sqrt(n_k) gives every curve
+  s_i = max_k |P| for the default ``error="absolute"`` (error relative to the
+  curve's maximum stress) and s_i = max(|P_i|, floor * max_k |P|) for ``error="relative"``. Dividing by sqrt(n_k) gives every curve
   the same total weight regardless of its number of points.
 * Models linear in their parameters (Neo-Hookean, Mooney-Rivlin, Yeoh) are
   solved exactly by linear least squares.
@@ -153,7 +153,7 @@ class TestCurve:
 class ModeError:
     mode: str
     n: int
-    rms_rel: float  # root-mean-square relative error (scale s_i)
+    rms_rel: float  # root-mean-square error divided by the scale s_i (see error_measure)
     max_rel: float
     r2: float
 
@@ -167,7 +167,7 @@ class FitResult:
     warnings: List[str] = field(default_factory=list)
     modes_fitted: List[str] = field(default_factory=list)
     stretch_range: Dict[str, List[float]] = field(default_factory=dict)
-    error_measure: str = "relative"
+    error_measure: str = "absolute"
     alternatives: List[Dict] = field(default_factory=list)
 
     @property
@@ -200,7 +200,9 @@ class FitResult:
         out = [f"{m.label}: " + ", ".join(f"{k} = {v:.6g}" for k, v in self.params.items()),
                f"  initial shear modulus mu0 = {self.shear_modulus:.6g}"]
         for e in self.errors:
-            out.append(f"  {e.mode:12s} n={e.n:3d}  rms rel err {100*e.rms_rel:6.2f} %  max {100*e.max_rel:6.2f} %  R2 {e.r2:.5f}")
+            out.append(f"  {e.mode:12s} n={e.n:3d}  rms err {100*e.rms_rel:6.2f} %  max {100*e.max_rel:6.2f} %  R2 {e.r2:.5f}")
+        out.insert(2, "  errors relative to each curve's maximum stress" if self.error_measure == "absolute"
+                   else "  errors relative to each point's stress (floor %g x max)" % 0.05)
         out.append(self.stability.summary())
         out += [f"  WARNING: {w}" for w in self.warnings]
         return "\n".join(out)
