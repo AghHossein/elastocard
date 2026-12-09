@@ -79,16 +79,19 @@ def _as_long_term(ci: CardInput):
 
 
 REFS = {
-    "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875)",
+    "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875); sec. 7.74 "
+                 "*HYPERFOAM, eqs. (876)-(878)",
                  "run-checked (CalculiX 2.24 one-element tests, uniaxial / equibiaxial / pure shear in tension and "
                  "compression, max relative stress error < 1e-3 at K = 1e6 mu0; elastocard.check)"),
-    "abaqus": ("Abaqus Keywords Reference Guide: *HYPERELASTIC, *VISCOELASTIC; Abaqus Analysis User's Guide: "
+    "abaqus": ("Abaqus Keywords Reference Guide: *HYPERELASTIC, *HYPERFOAM, *VISCOELASTIC; Abaqus Analysis User's Guide: "
                "'Hyperelastic behavior of rubberlike materials'. Keyword syntax and energy forms identical to "
                "CalculiX (which follows Abaqus; the CalculiX card is run-checked); Abaqus manual itself not accessible "
                "to the authors",
                "unverified"),
     "ansys": ("Ansys Mechanical APDL Material Reference 2025 R2, sec. 4.6 Hyperelasticity (TB,HYPER: NEO, MOONEY, "
-              "YEOH, OGDEN, BOYCE, GENT, FOAM; TBDATA orders); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean "
+              "YEOH, OGDEN, BOYCE, GENT, FOAM; TBDATA orders) and sec. 4.8.1 Viscoelastic Formulation (TB,PRONY,,,,"
+              "SHEAR data a_i, tau_i relative to the t = 0 moduli; large deformation: S = a_inf S0 + sum a_j S_j, "
+              "so TB,HYPER gives the instantaneous response); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean "
               "eq. 4-165, K = 2/d eq. 4-166, Ogden foam eq. 4-167, Ogden W = sum mu_i/alpha_i (...) eq. 4-170, Gent "
               "read from the equation images). Note: Ansys Theory Reference eq. 4-152 gives 19/(7050 lambda_L^6) in its Arruda-Boyce series (Abaqus, "
               "CalculiX, COMSOL: 19/7000); with Ansys's coefficient the stress differs from the fit by < 0.2 % for "
@@ -96,7 +99,9 @@ REFS = {
               "manual-checked"),
     "comsol": ("COMSOL Multiphysics 6.3 Structural Mechanics Module User's Guide: 'Hyperelastic Materials' (theory, "
                "incl. Storakers foam) and 'Hyperelastic Material' (solid mechanics node); Ogden normalization from "
-               "the COMSOL blog 'Fitting Measured Data to Different Hyperelastic Material Models'",
+               "the COMSOL blog 'Fitting Measured Data to Different Hyperelastic Material Models'; 'Large Strain "
+               "Viscoelasticity' (theory: parent hyperelastic material = long-term branch, energy factors "
+               "beta_m = G_m/G_inf) and 'Viscoelasticity' (node: Energy factor and Relaxation time columns)",
                "manual-checked"),
     "lsdyna": ("LS-DYNA Keyword User's Manual Vol. II: *MAT_HYPERELASTIC_RUBBER (*MAT_077_H), *MAT_OGDEN_RUBBER "
                "(*MAT_077_O). *MAT_077_H card layout confirmed from the Ansys/LST rubber webinar (2017-09-07); "
@@ -226,8 +231,8 @@ def to_ansys(ci: CardInput, mat: int = 1) -> str:
     if ci.prony is not None:
         f = instantaneous_scale(ci.prony, ci.basis)
         p = ci.scaled(f)
-        notes.append(f"hyperelastic constants written as INSTANTANEOUS values (long-term x {f:.6g}) "
-                     "[convention with TB,PRONY: unverified]")
+        notes.append(f"hyperelastic constants written as INSTANTANEOUS values (long-term x {f:.6g}); TB,PRONY "
+                     "relative moduli a_i = g_i (Material Reference 4.8.1.3: S = a_inf S0 + sum a_j S_j)")
     d = 2.0 / ci.bulk
     n = ci.model
     if n == "neo_hookean":
@@ -330,12 +335,12 @@ def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> s
     if not ci.m.compressible:
         rows.append(("kappa", ci.bulk, u, "initial bulk modulus"))
     if ci.prony is not None:
-        f = instantaneous_scale(ci.prony, ci.basis)
-        G0 = ci.mu0 * f
-        notes.append("Viscoelasticity subnode (generalized Maxwell): the parent hyperelastic material gives the "
-                     "LONG-TERM response; branch moduli G_m = g_m * G0 [unverified convention]")
+        gi = ci.prony.g_inf
+        notes.append("Viscoelasticity subnode, Generalized Maxwell, large strain: the parent hyperelastic material is "
+                     "the LONG-TERM branch; each branch takes an Energy factor beta_m = G_m/G_inf = g_m/g_inf and a "
+                     "Relaxation time")
         for i, (g, t) in enumerate(zip(ci.prony.g, ci.prony.tau), 1):
-            rows.append((f"G_ve{i}", g * G0, u, f"Maxwell branch {i} shear modulus"))
+            rows.append((f"beta_ve{i}", g / gi, "", f"Maxwell branch {i} energy factor G_m/G_inf"))
             rows.append((f"tau_ve{i}", t, f"[{time_unit}]", f"Maxwell branch {i} relaxation time"))
     txt = _header(ci, "comsol", "#", notes)
     for name, val, unit, desc in rows:

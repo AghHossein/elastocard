@@ -270,6 +270,19 @@ def test_basis_conversion_consistent():
         assert c10_ab == pytest.approx(lt / pr.g_inf, rel=1e-8)
 
 
+def test_comsol_viscoelastic_energy_factors():
+    """COMSOL large-strain viscoelasticity: parent = long-term branch, beta_m = G_m/G_inf = g_m/g_inf."""
+    t = np.logspace(-2, 2, 40)
+    pr = fit_prony(t, 0.5 + 0.3 * np.exp(-t / 0.1) + 0.2 * np.exp(-t / 10))
+    co = export_card("mooney_rivlin2", "comsol", P["mooney_rivlin2"], prony=pr, basis="long_term")
+    for i, (g, tau) in enumerate(zip(pr.g, pr.tau), 1):
+        b = float(re.search(rf"^beta_ve{i} ([-+0-9.eE]+)", co, re.M).group(1))
+        assert b == pytest.approx(g / pr.g_inf, rel=1e-8)
+        assert float(re.search(rf"^tau_ve{i} ([-+0-9.eE]+)", co, re.M).group(1)) == pytest.approx(tau, rel=1e-8)
+    # instantaneous shear modulus G_inf (1 + sum beta) = G_inf / g_inf
+    assert "G_ve" not in co
+
+
 def test_foam_not_exported_where_unsupported():
     for fmt in ("lsdyna", "febio"):
         with pytest.raises(UnsupportedModel):
