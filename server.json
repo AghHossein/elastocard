@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AghHossein/elastocard",
+  "title": "elastocard",
+  "description": "Fit hyperelastic models to rubber test data, search an open material library, and export stability-checked cards for Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX and FEBio.",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "elastocard",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

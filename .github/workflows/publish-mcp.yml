@@ -1,0 +1,38 @@
+# Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io) with GitHub OIDC.
+# Manual only (Actions tab -> publish-mcp -> Run workflow), and only AFTER the same version is on PyPI:
+# the registry checks the PyPI package and the "mcp-name:" marker in its README.
+# Registry versions are immutable and cannot be deleted.
+# Pattern from the registry docs (docs/modelcontextprotocol-io/github-actions.mdx, read 9 Dec 2026).
+name: publish-mcp
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.1  # pin; update deliberately
+
+jobs:
+  mcp-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check server.json version matches pyproject
+        run: |
+          python - <<'PY'
+          import json, tomllib
+          v = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          s = json.load(open("server.json"))
+          assert s["version"] == v and all(p["version"] == v for p in s["packages"]), (v, s["version"])
+          PY
+      - name: Install mcp-publisher
+        run: |
+          curl -sL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --help
+      - name: Log in (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+      - name: Publish
+        run: ./mcp-publisher publish

@@ -94,3 +94,5 @@ v0.1: fitting, Prony series, Drucker stability, per-mode errors, CSV input, expo
 
 ## Licence and citation
 Code: Apache-2.0. Library data: CC BY 4.0, from the original authors; each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.
+
+<!-- mcp-name: io.github.AghHossein/elastocard -->

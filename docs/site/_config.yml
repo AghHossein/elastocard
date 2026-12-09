@@ -1,0 +1,6 @@
+# GitHub Pages (Jekyll) settings for the elastocard site. Built by .github/workflows/pages.yml.
+title: elastocard
+description: Checked hyperelastic material cards from rubber test data, for Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX and FEBio.
+theme: jekyll-theme-minimal
+baseurl: /elastocard
+markdown: kramdown

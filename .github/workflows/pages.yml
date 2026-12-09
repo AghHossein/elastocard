@@ -1,0 +1,39 @@
+# Builds docs/site with Jekyll and deploys it to GitHub Pages.
+# NOT ACTIVE until the maintainer sets Settings -> Pages -> Source = "GitHub Actions"
+# (Pages on a free account needs the repository to be public). Manual trigger only for now;
+# add a "push: branches: [main]" trigger once the site is live.
+name: pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs/site
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
