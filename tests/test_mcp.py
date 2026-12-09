@@ -16,8 +16,10 @@ def test_search_and_get_card():
     assert [h["id"] for h in hits] == ["ecoflex-00-30-roels2025"]
     out = S.get_card("ecoflex-00-30-roels2025", "abaqus")
     assert "*HYPERELASTIC" in out["card"] and out["attribution"] and out["licence"] == "CC-BY-4.0"
-    bad = S.get_card("pu-foam-ppi10-ruf2023", "abaqus")
-    assert "error" in bad and "v0.2" in bad["card_status"]
+    foam = S.get_card("pu-foam-ppi10-ruf2023", "abaqus")
+    assert "*HYPERFOAM" in foam["card"]
+    bad = S.get_card("pu-foam-ppi10-ruf2023", "lsdyna")
+    assert "error" in bad
 
 
 def test_fit_then_export():

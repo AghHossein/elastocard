@@ -16,7 +16,7 @@ def test_entries_load_and_have_cards():
         c = e["cards"]
         assert "status" in c
         if e.get("compressible"):
-            assert c["status"].startswith("v0.2")
+            assert c["recommended"] is None or c["recommended"].startswith("hyperfoam")
         elif c.get("subsets"):
             assert c["recommended"] is None
         else:
