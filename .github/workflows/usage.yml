@@ -11,8 +11,9 @@
 name: usage
 
 on:
-  schedule:
-    - cron: "17 5 * * *"
+  # Uncomment the schedule once steps 1-3 above are done (manual runs work before that for testing).
+  # schedule:
+  #   - cron: "17 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,6 @@ permissions:
 
 jobs:
   collect:
-    if: ${{ secrets.USAGE_TOKEN != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
