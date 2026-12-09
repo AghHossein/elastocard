@@ -26,10 +26,14 @@ def library_dir() -> Path:
     env = os.environ.get("ELASTOCARD_LIBRARY")
     if env:
         return Path(env)
-    for cand in (Path(__file__).resolve().parent / "library", Path(__file__).resolve().parents[2] / "library"):
+    here = Path(__file__).resolve().parent
+    cands = [here / "library_data",  # installed package data (wheel / non-editable install)
+             here.parents[1] / "library"]  # source checkout (editable install)
+    for cand in cands:
         if cand.is_dir() and any(cand.glob("*.yaml")):
             return cand
-    raise FileNotFoundError("material library not found; set ELASTOCARD_LIBRARY")
+    raise FileNotFoundError("material library not found (reinstall elastocard, or set ELASTOCARD_LIBRARY to a "
+                            "folder of library YAML files)")
 
 
 @lru_cache(maxsize=None)

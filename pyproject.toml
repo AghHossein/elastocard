@@ -25,8 +25,16 @@ test = ["pytest>=7", "pyyaml>=6"]
 elastocard = "elastocard.cli:main"
 elastocard-mcp = "elastocard.mcp_server:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+# the material library (repo folder library/) ships inside the package as elastocard.library_data
+[tool.setuptools]
+packages = ["elastocard", "elastocard.library_data"]
+
+[tool.setuptools.package-dir]
+"elastocard" = "src/elastocard"
+"elastocard.library_data" = "library"
+
+[tool.setuptools.package-data]
+"elastocard.library_data" = ["*.yaml", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

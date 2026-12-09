@@ -164,6 +164,36 @@ def check_stability(model: str, params: Dict[str, float], stretch_min: float = 0
 TOOLS = [search_materials, get_card, fit_curves, export_card, check_stability]
 
 
+def friendly(f):
+    """Wrap a tool so that a user error comes back as {"error": message, ...} the client can read,
+    instead of a bare 'Error executing tool'."""
+    import functools
+    import inspect
+
+    @functools.wraps(f)
+    def wrapper(*a, **kw):
+        try:
+            return f(*a, **kw)
+        except Exception as ex:  # noqa: BLE001 - every failure is reported to the client
+            msg = ex.args[0] if isinstance(ex, KeyError) and ex.args else str(ex)
+            out = {"error": f"{type(ex).__name__}: {msg}"}
+            if isinstance(ex, KeyError) and "params" in kw and "model" in kw:
+                try:
+                    out["parameter_names"] = get_model(kw["model"]).params
+                except KeyError:
+                    out["models"] = MODEL_NAMES
+            return out
+
+    import typing
+
+    hints = typing.get_type_hints(f)  # resolve the string annotations (from __future__ import annotations)
+    sig = inspect.signature(f)
+    params = [p.replace(annotation=hints.get(p.name, p.annotation)) for p in sig.parameters.values()]
+    wrapper.__signature__ = sig.replace(parameters=params, return_annotation=Any)
+    wrapper.__annotations__ = {**{k: v for k, v in hints.items() if k != "return"}, "return": Any}
+    return wrapper
+
+
 def build_server():
     try:
         from mcp.server.mcpserver import MCPServer as Server  # mcp >= 2
@@ -171,7 +201,7 @@ def build_server():
         from mcp.server.fastmcp import FastMCP as Server
     srv = Server(name="elastocard", instructions=INSTRUCTIONS)
     for f in TOOLS:
-        srv.tool()(f)
+        srv.tool()(friendly(f))
     return srv
 
 

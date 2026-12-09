@@ -345,7 +345,7 @@ def _stable_on_data(model, p, curves) -> bool:
 
 
 # ---------------------------------------------------------------------- fit
-def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "relative", floor: float = 0.05,
+def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "absolute", floor: float = 0.05,
         prefer_stable: bool = True, lam_check=(0.1, 10.0), fixed: Dict[str, float] | None = None) -> FitResult:
     """Fit ``model`` to one or several test curves. See module docstring.
 

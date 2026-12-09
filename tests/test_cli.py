@@ -1,0 +1,59 @@
+"""Review M5/M6 and the README CLI example: one-line errors, density note, example data."""
+import json
+from pathlib import Path
+
+import pytest
+
+from elastocard import export_card
+from elastocard.cli import main
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _err(capsys, argv):
+    with pytest.raises(SystemExit) as e:
+        main(argv)
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert err.startswith("elastocard: error:") and "Traceback" not in err
+    return err
+
+
+def test_cli_user_errors_are_one_line(capsys, tmp_path):
+    _err(capsys, ["fit", f"uniaxial:{tmp_path / 'missing.csv'}"])
+    _err(capsys, ["check"])
+    _err(capsys, ["export", "lsdyna", "--model", "gent", "--params", '{"mu": 0.3, "Jm": 50}'])
+    _err(capsys, ["export", "abaqus", "--model", "ogden1", "--params", "{not json"])
+    (tmp_path / "zero.csv").write_text("stretch,stress\n1.1,0\n1.2,0\n", encoding="utf-8")
+    _err(capsys, ["fit", f"uniaxial:{tmp_path / 'zero.csv'}"])
+    pytest.importorskip("yaml")
+    assert "no-such-entry" in _err(capsys, ["export", "abaqus", "--entry", "no-such-entry"])
+    assert "--subset" in _err(capsys, ["check", "--entry", "ecoflex-00-10-clemente2024"])
+
+
+def test_readme_cli_example_runs(capsys):
+    """The README's CLI example uses the CSV files shipped in examples/data."""
+    t = ROOT / "examples" / "data" / "dragon_skin_30_tension.csv"
+    c = ROOT / "examples" / "data" / "dragon_skin_30_compression.csv"
+    main(["fit", f"uniaxial:{t}", f"uniaxial:{c}", "-m", "all", "--json"])
+    out = json.loads(capsys.readouterr().out)
+    assert out["selection"]["recommended"]
+
+
+def test_lsdyna_density():
+    p = {"C10": 0.3}
+    assert "RO = 0: set the mass density" in export_card("neo_hookean", "lsdyna", p)
+    card = export_card("neo_hookean", "lsdyna", p, density=1.1e-9)
+    assert "RO = 0" not in card and "1.1e-9" in card
+
+
+def test_mcp_tool_errors_are_readable():
+    from elastocard import mcp_server as S
+
+    f = S.friendly(S.get_card)
+    out = f(material_id="no-such-entry", format="abaqus")
+    assert out["error"].startswith("KeyError") or out["error"].startswith("FileNotFoundError")
+    out = S.friendly(S.check_stability)(model="ogden1", params={"mu": 1.0})
+    assert out["parameter_names"] == ["mu1", "alpha1"]
+    out = S.friendly(S.fit_curves)(curves=[{"mode": "biaxial", "stretch": [1.1], "stress": [0.1]}])
+    assert "mode must be one of" in out["error"]

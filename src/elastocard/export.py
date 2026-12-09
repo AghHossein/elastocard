@@ -48,6 +48,7 @@ class CardInput:
     prony: Optional[PronyResult] = None
     basis: str = "long_term"
     notes: Optional[List[str]] = None  # extra header lines (e.g. Drucker stable ranges)
+    density: Optional[float] = None  # mass density (LS-DYNA RO), in the model's units
 
     @property
     def m(self):
@@ -74,7 +75,7 @@ def _as_long_term(ci: CardInput):
     if ci.prony is None or ci.basis == "long_term":
         return ci, []
     g = ci.prony.g_inf
-    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term", ci.notes)
+    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term", ci.notes, ci.density)
     return lt, [f"fit was on an instantaneous basis; hyperelastic moduli converted to LONG-TERM (x g_inf = {g:.6g})"]
 
 
@@ -268,8 +269,11 @@ def to_ansys(ci: CardInput, mat: int = 1) -> str:
         nu = p["nu"]
         beta = nu / (1.0 - 2.0 * nu)
         if abs(beta) < 1e-6:
-            notes.append(f"beta = {beta:.3g} written as 1e-6: Ansys divides by beta (eq. 4-167); the stress "
-                         "changes by less than 1e-5 relative")
+            # Ansys divides by beta (eq. 4-167). beta = 1e-6 changes the volumetric term by about
+            # alpha * beta * |ln J| / 2 (relative); a smaller beta would make (J^(-alpha beta) - 1)/beta
+            # lose digits to cancellation.
+            notes.append(f"beta = {beta:.3g} written as 1e-6 (Ansys divides by beta, eq. 4-167); the stress "
+                         "changes by less than 1e-4 of its maximum for |alpha| <= 30")
             beta = 1e-6
         vals += [beta] * N
         notes.append("Ansys foam W = sum mu_i/alpha_i (...) + sum mu_i/(alpha_i beta_i) (J^(-alpha_i beta_i) - 1): "
@@ -442,6 +446,10 @@ def _lsdyna_precision_notes(ci: CardInput) -> List[str]:
 def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
     notes = ["PR = (3K - 2 mu0) / (2 (3K + mu0)); fixed format, 8 fields x 10 characters, each value with as many "
              "significant digits as fit (6-9)"]
+    if ci.density is not None:
+        ro = ci.density
+    if ro == 0.0:
+        notes.append("RO = 0: set the mass density (model units) before an explicit or dynamic run")
     ci, conv = _as_long_term(ci)
     notes += conv
     K, mu0 = ci.bulk, ci.mu0

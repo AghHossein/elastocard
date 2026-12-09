@@ -22,6 +22,18 @@ def _curves(args):
 
 
 def main(argv=None):
+    """Entry point: user errors end with a one-line message (exit code 2), not a traceback."""
+    from .export import UnsupportedModel
+
+    try:
+        _main(argv)
+    except (ValueError, KeyError, FileNotFoundError, UnsupportedModel, RuntimeError, json.JSONDecodeError) as ex:
+        msg = ex.args[0] if isinstance(ex, KeyError) and ex.args else str(ex)
+        print(f"elastocard: error: {msg}", file=sys.stderr)
+        sys.exit(2)
+
+
+def _main(argv=None):
     ap = argparse.ArgumentParser(prog="elastocard")
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fit", help="fit a hyperelastic model to test curves")
@@ -33,7 +45,8 @@ def main(argv=None):
                    help="stress measure (default: from the header, else nominal); true -> P = sigma/lambda")
     f.add_argument("--stress-unit", default=None, help="e.g. MPa, kPa: enables the modulus plausibility check")
     f.add_argument("--stress-scale", type=float, default=1.0)
-    f.add_argument("--error", default="relative", choices=["relative", "absolute"])
+    f.add_argument("--error", default="absolute", choices=["relative", "absolute"],
+                   help="absolute (default): error relative to each curve's maximum; relative: pointwise")
     f.add_argument("--json", action="store_true")
     e = sub.add_parser("export", help="write a material card")
     e.add_argument("format", choices=["abaqus", "calculix", "ansys", "comsol", "lsdyna", "febio"])
@@ -43,16 +56,18 @@ def main(argv=None):
     e.add_argument("--model")
     e.add_argument("--subset")
     e.add_argument("--K", type=float, help="bulk modulus (default 1000 mu0)")
-    e.add_argument("--units", default=None)
+    e.add_argument("--units", default=None, help="e.g. 'MPa (stress), mm, s' (COMSOL unit tags follow it)")
+    e.add_argument("--density", type=float, default=None, help="mass density for LS-DYNA RO")
     c = sub.add_parser("check", help="one-element CalculiX check of a card")
     c.add_argument("--entry")
+    c.add_argument("--subset")
     c.add_argument("--model")
     c.add_argument("--params")
     c.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
     if args.cmd == "export":
-        kw = {k: v for k, v in (("K", args.K), ("units", args.units)) if v is not None}
+        kw = {k: v for k, v in (("K", args.K), ("units", args.units), ("density", args.density)) if v is not None}
         if args.entry:
             from .library import get_card
 
@@ -71,10 +86,21 @@ def main(argv=None):
             from .library import load_entry
 
             cards = load_entry(args.entry)["cards"]
-            model = args.model or cards["recommended"]
-            params = cards["models"][model]["params"]
-        else:
+            block = cards if not args.subset else (cards.get("subsets") or {}).get(args.subset)
+            if block is None:
+                raise ValueError(f"entry '{args.entry}' has no subset '{args.subset}'")
+            model = args.model or block.get("recommended")
+            if not model:
+                raise ValueError(f"entry '{args.entry}' has no recommended model ({cards.get('status')}); give "
+                                 f"--model (fitted: {sorted(block.get('models') or {})})"
+                                 + (f" or --subset ({sorted(cards['subsets'])})" if cards.get("subsets") else ""))
+            if model not in (block.get("models") or {}):
+                raise ValueError(f"model '{model}' not fitted for '{args.entry}'; fitted: {sorted(block['models'])}")
+            params = block["models"][model]["params"]
+        elif args.model and args.params:
             model, params = args.model, json.loads(args.params)
+        else:
+            raise ValueError("give --entry ID, or --model NAME with --params JSON")
         res = check_card(model, params)
         if args.json:
             print(json.dumps([r.to_dict() for r in res], indent=2))

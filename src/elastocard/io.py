@@ -22,7 +22,7 @@ import numpy as np
 
 from .fit import TestCurve
 
-_UNIT = re.compile(r"[\[(]\s*(GPa|MPa|kPa|Pa|psi|ksi)\s*[\])]", re.I)
+_UNIT = re.compile(r"(?:^|[\[(_\s/])(GPa|MPa|kPa|Pa|psi|ksi)(?:$|[\])_\s])", re.I)
 
 
 def _split(line: str, delim: Optional[str]) -> List[str]:
