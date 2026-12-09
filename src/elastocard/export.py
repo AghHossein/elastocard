@@ -1,0 +1,406 @@
+"""Material-card export for Abaqus, Ansys MAPDL, COMSOL, LS-DYNA, CalculiX, FEBio.
+
+Every card starts with a header (comment lines) stating: generator version,
+model and parameters in the elastocard (Abaqus) convention, the conversion
+applied, units, compressibility, the manual reference used for the format, and
+the verification status of that format:
+
+* ``run-checked``   : the card was run in the solver by ``elastocard.check``
+                      (one-element tests agree with the fit to 1e-3).
+* ``manual-checked``: format and convention read from the cited manual pages;
+                      the solver was not run.
+* ``unverified``    : the cited manual could not be read for this item; the
+                      format follows the vendor documentation as remembered and
+                      must be checked by the user before production use.
+
+Compressibility: the fit is incompressible. The card gets an initial bulk
+modulus K (default ``K = 1000 * mu0``, Poisson's ratio about 0.4995) via the code's
+own parameter (Abaqus/CalculiX D1 = 2/K, Ansys d = 2/K, COMSOL kappa = K,
+LS-DYNA PR, FEBio k = K).
+
+Viscoelasticity: a Prony series (normalized g_i, tau_i) can be attached.
+``basis`` says what the fitted hyperelastic curves represent: ``"long_term"``
+(equilibrium curves, the usual case) or ``"instantaneous"``. Each exporter
+writes the moduli in the form its code expects (stated in the header).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional
+
+import numpy as np
+
+from . import __version__
+from .models import get_model
+from .prony import PronyResult, instantaneous_scale
+
+FORMATS = ("abaqus", "calculix", "ansys", "comsol", "lsdyna", "febio")
+
+
+@dataclass
+class CardInput:
+    model: str
+    params: Dict[str, float]
+    name: str = "RUBBER"
+    units: str = "consistent units (stress unit of the input data)"
+    K: Optional[float] = None
+    prony: Optional[PronyResult] = None
+    basis: str = "long_term"
+
+    @property
+    def m(self):
+        return get_model(self.model)
+
+    @property
+    def mu0(self) -> float:
+        return self.m.shear_modulus([self.params[k] for k in self.m.params])
+
+    @property
+    def bulk(self) -> float:
+        return self.K if self.K is not None else 1000.0 * self.mu0
+
+    def scaled(self, factor: float) -> Dict[str, float]:
+        """Parameters with every modulus-type parameter multiplied by ``factor``."""
+        return {k: (v * factor if k in self.m.moduli else v) for k, v in self.params.items()}
+
+
+REFS = {
+    "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875)", "manual-checked"),
+    "abaqus": ("Abaqus Keywords Reference Guide: *HYPERELASTIC, *VISCOELASTIC; Abaqus Analysis User's Guide: "
+               "'Hyperelastic behavior of rubberlike materials'. Keyword syntax and energy forms identical to "
+               "CalculiX (which follows Abaqus); Abaqus manual itself not accessible to the authors",
+               "unverified"),
+    "ansys": ("Ansys Mechanical APDL Material Reference 2025 R2, sec. 4.6 Hyperelasticity (TB,HYPER: NEO, MOONEY, "
+              "YEOH, OGDEN, BOYCE, GENT; TBDATA orders); Theory Reference sec. 4.6.3", "manual-checked"),
+    "comsol": ("COMSOL Multiphysics 6.3 Structural Mechanics Module User's Guide: 'Hyperelastic Materials' (theory) "
+               "and 'Hyperelastic Material' (solid mechanics node); Ogden normalization from the COMSOL blog "
+               "'Fitting Measured Data to Different Hyperelastic Material Models'", "manual-checked"),
+    "lsdyna": ("LS-DYNA Keyword User's Manual Vol. II: *MAT_HYPERELASTIC_RUBBER (*MAT_077_H), *MAT_OGDEN_RUBBER "
+               "(*MAT_077_O). *MAT_077_H card layout confirmed from the Ansys/LST rubber webinar (2017-09-07); "
+               "Ogden normalization and viscoelastic cards not confirmed (manual unreachable)", "unverified"),
+    "febio": ("FEBio User's Manual 3.4, sec. 4.1.2.7 Mooney-Rivlin, 4.1.2.9 Ogden, 4.1.2.1 Arruda-Boyce, "
+              "4.4.1 Uncoupled viscoelastic (XML tags read; energy formulas not readable online)", "unverified"),
+}
+
+
+def _header(ci: CardInput, fmt: str, cmt: str, notes: List[str]) -> str:
+    ref, status = REFS[fmt]
+    lines = [
+        f"elastocard {__version__} material card, format: {fmt}",
+        f"model: {ci.m.label}  ({ci.model})",
+        "fitted parameters (elastocard/Abaqus convention): "
+        + ", ".join(f"{k}={v:.8g}" for k, v in ci.params.items()),
+        f"initial shear modulus mu0 = {ci.mu0:.8g};  bulk modulus K = {ci.bulk:.8g}",
+        f"units: {ci.units}",
+        f"format reference: {ref}",
+        f"format status: {status}",
+    ]
+    if ci.prony is not None:
+        lines.append(f"Prony series ({ci.prony.n} terms), hyperelastic curves taken as {ci.basis} response; "
+                     f"g_inf = {ci.prony.g_inf:.6g}")
+    lines += notes
+    return "\n".join(f"{cmt} {l}" for l in lines) + "\n"
+
+
+def _fmt(v: float) -> str:
+    return f"{v:.10g}"
+
+
+def _lines(vals: List[float], per_line: int = 8) -> str:
+    out = []
+    for i in range(0, len(vals), per_line):
+        out.append(", ".join(_fmt(v) for v in vals[i:i + per_line]))
+    return "\n".join(out) + "\n"
+
+
+class UnsupportedModel(ValueError):
+    pass
+
+
+# --------------------------------------------------------------- Abaqus-like
+def _abaqus_like(ci: CardInput, fmt: str) -> str:
+    notes = []
+    p = ci.params
+    if ci.prony is not None:
+        if fmt == "calculix":
+            raise UnsupportedModel("CalculiX has no Prony-series viscoelasticity for hyperelastic materials; "
+                                   "export without prony")
+        f = instantaneous_scale(ci.prony, ci.basis)
+        p = ci.scaled(f)
+        notes.append(f"hyperelastic moduli written as INSTANTANEOUS moduli (long-term x {f:.6g}); "
+                     "no LONG TERM parameter is used")
+    D1 = 2.0 / ci.bulk
+    n = ci.model
+    if n == "neo_hookean":
+        kw, vals = "*HYPERELASTIC, NEO HOOKE", [p["C10"], D1]
+    elif n == "mooney_rivlin2":
+        kw, vals = "*HYPERELASTIC, MOONEY-RIVLIN", [p["C10"], p["C01"], D1]
+    elif n in ("mooney_rivlin3", "mooney_rivlin5"):
+        kw = "*HYPERELASTIC, POLYNOMIAL, N=2"
+        vals = [p["C10"], p["C01"], p.get("C20", 0.0), p["C11"], p.get("C02", 0.0), D1, 0.0]
+    elif n == "yeoh":
+        kw, vals = "*HYPERELASTIC, YEOH", [p["C10"], p["C20"], p["C30"], D1, 0.0, 0.0]
+    elif n.startswith("ogden"):
+        N = len(ci.m.moduli)
+        kw = f"*HYPERELASTIC, OGDEN, N={N}"
+        vals = []
+        for i in range(1, N + 1):
+            vals += [p[f"mu{i}"], p[f"alpha{i}"]]
+        vals += [D1] + [0.0] * (N - 1)
+    elif n == "arruda_boyce":
+        kw, vals = "*HYPERELASTIC, ARRUDA-BOYCE", [p["mu"], p["lambda_m"], D1]
+    else:
+        raise UnsupportedModel(f"{ci.m.label} is not a built-in {fmt} hyperelastic model "
+                               "(a user subroutine would be needed)")
+    txt = _header(ci, fmt, "**", notes)
+    txt += f"*MATERIAL, NAME={ci.name}\n{kw}\n" + _lines(vals)
+    if ci.prony is not None:
+        txt += "*VISCOELASTIC, TIME=PRONY\n"
+        for g, t in zip(ci.prony.g, ci.prony.tau):
+            txt += f"{_fmt(g)}, 0., {_fmt(t)}\n"
+    return txt
+
+
+def to_abaqus(ci: CardInput) -> str:
+    return _abaqus_like(ci, "abaqus")
+
+
+def to_calculix(ci: CardInput) -> str:
+    return _abaqus_like(ci, "calculix")
+
+
+# --------------------------------------------------------------------- Ansys
+def _tbdata(vals: List[float]) -> str:
+    out = []
+    for i in range(0, len(vals), 6):
+        out.append(f"TBDATA,{i + 1}," + ",".join(_fmt(v) for v in vals[i:i + 6]))
+    return "\n".join(out) + "\n"
+
+
+def to_ansys(ci: CardInput, mat: int = 1) -> str:
+    notes = ["d = 2/K"]
+    p = ci.params
+    if ci.prony is not None:
+        f = instantaneous_scale(ci.prony, ci.basis)
+        p = ci.scaled(f)
+        notes.append(f"hyperelastic constants written as INSTANTANEOUS values (long-term x {f:.6g}) "
+                     "[convention with TB,PRONY: unverified]")
+    d = 2.0 / ci.bulk
+    n = ci.model
+    if n == "neo_hookean":
+        head, vals = f"TB,HYPER,{mat},,2,NEO", [2.0 * p["C10"], d]
+        notes.append("Ansys NEO: mu = 2*C10")
+    elif n == "mooney_rivlin2":
+        head, vals = f"TB,HYPER,{mat},,2,MOONEY", [p["C10"], p["C01"], d]
+    elif n == "mooney_rivlin3":
+        head, vals = f"TB,HYPER,{mat},,3,MOONEY", [p["C10"], p["C01"], p["C11"], d]
+    elif n == "mooney_rivlin5":
+        head, vals = f"TB,HYPER,{mat},,5,MOONEY", [p["C10"], p["C01"], p["C20"], p["C11"], p["C02"], d]
+    elif n == "yeoh":
+        head, vals = f"TB,HYPER,{mat},,3,YEOH", [p["C10"], p["C20"], p["C30"], d, 0.0, 0.0]
+    elif n.startswith("ogden"):
+        N = len(ci.m.moduli)
+        head, vals = f"TB,HYPER,{mat},,{N},OGDEN", []
+        for i in range(1, N + 1):
+            a = p[f"alpha{i}"]
+            vals += [2.0 * p[f"mu{i}"] / a, a]
+        vals += [d] + [0.0] * (N - 1)
+        notes.append("Ansys Ogden W = sum mu_i/alpha_i (...): mu_i(Ansys) = 2 mu_i(Abaqus) / alpha_i")
+    elif n == "arruda_boyce":
+        head, vals = f"TB,HYPER,{mat},,3,BOYCE", [p["mu"], p["lambda_m"], d]
+    elif n == "gent":
+        head, vals = f"TB,HYPER,{mat},,3,GENT", [p["mu"], p["Jm"], d]
+    else:  # pragma: no cover
+        raise UnsupportedModel(n)
+    txt = _header(ci, "ansys", "!", notes)
+    txt += head + "\n" + _tbdata(vals)
+    if ci.prony is not None:
+        txt += f"TB,PRONY,{mat},,{ci.prony.n},SHEAR\n"
+        pv = []
+        for g, t in zip(ci.prony.g, ci.prony.tau):
+            pv += [g, t]
+        txt += _tbdata(pv)
+    return txt
+
+
+# -------------------------------------------------------------------- COMSOL
+def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> str:
+    """COMSOL parameter file (Parameters > Load from File): ``name value description`` per line."""
+    notes = [f"COMSOL parameter file; values carry [{stress_unit}] / [{time_unit}] unit tags",
+             "select the matching Hyperelastic Material model and type the parameter names into its fields"]
+    p = ci.params
+    u = f"[{stress_unit}]"
+    rows = []
+    n = ci.model
+    if n == "neo_hookean":
+        rows.append(("mu_nh", p["C10"] * 2, u, "Neo-Hookean shear modulus mu = 2*C10"))
+    elif n.startswith("mooney_rivlin"):
+        for k in ("C10", "C01", "C20", "C11", "C02"):
+            if k in p:
+                rows.append((k, p[k], u, f"Mooney-Rivlin {k}"))
+        if n == "mooney_rivlin3":
+            notes.append("3-parameter MR: use COMSOL's five-parameter Mooney-Rivlin with C20 = C02 = 0")
+            rows += [("C20", 0.0, u, "Mooney-Rivlin C20"), ("C02", 0.0, u, "Mooney-Rivlin C02")]
+    elif n == "yeoh":
+        rows += [("c1", p["C10"], u, "Yeoh c1"), ("c2", p["C20"], u, "Yeoh c2"), ("c3", p["C30"], u, "Yeoh c3")]
+    elif n.startswith("ogden"):
+        N = len(ci.m.moduli)
+        notes.append("COMSOL Ogden W = sum mu_p/alpha_p (...): mu_p(COMSOL) = 2 mu_p(Abaqus) / alpha_p")
+        for i in range(1, N + 1):
+            a = p[f"alpha{i}"]
+            rows.append((f"mu_og{i}", 2 * p[f"mu{i}"] / a, u, f"Ogden shear modulus term {i}"))
+            rows.append((f"alpha_og{i}", a, "", f"Ogden alpha term {i}"))
+    elif n == "arruda_boyce":
+        notes.append("Arruda-Boyce: 'Five terms expansion'; mu0 = mu, N = lambda_m^2")
+        rows += [("mu0_ab", p["mu"], u, "Arruda-Boyce macroscopic shear modulus mu0"),
+                 ("N_ab", p["lambda_m"] ** 2, "", "Arruda-Boyce number of segments N = lambda_m^2")]
+    elif n == "gent":
+        rows += [("mu_gent", p["mu"], u, "Gent shear modulus"), ("jm_gent", p["Jm"], "", "Gent jm")]
+    rows.append(("kappa", ci.bulk, u, "initial bulk modulus"))
+    if ci.prony is not None:
+        f = instantaneous_scale(ci.prony, ci.basis)
+        G0 = ci.mu0 * f
+        notes.append("Viscoelasticity subnode (generalized Maxwell): the parent hyperelastic material gives the "
+                     "LONG-TERM response; branch moduli G_m = g_m * G0 [unverified convention]")
+        if ci.basis == "instantaneous":
+            raise UnsupportedModel("COMSOL export with Prony expects long-term hyperelastic curves")
+        for i, (g, t) in enumerate(zip(ci.prony.g, ci.prony.tau), 1):
+            rows.append((f"G_ve{i}", g * G0, u, f"Maxwell branch {i} shear modulus"))
+            rows.append((f"tau_ve{i}", t, f"[{time_unit}]", f"Maxwell branch {i} relaxation time"))
+    txt = _header(ci, "comsol", "#", notes)
+    for name, val, unit, desc in rows:
+        txt += f"{name} {_fmt(val)}{unit} \"{desc}\"\n"
+    return txt
+
+
+# ------------------------------------------------------------------- LS-DYNA
+def _card(vals) -> str:
+    out = ""
+    for v in vals:
+        s = v if isinstance(v, str) else f"{v:10.4g}" if isinstance(v, int) else f"{v:10.4E}"
+        if len(s) > 10:
+            s = f"{v:10.3E}"
+        out += s.rjust(10)
+    return out + "\n"
+
+
+def to_lsdyna(ci: CardInput, mid: int = 1, ro: float = 0.0) -> str:
+    notes = ["PR = (3K - 2 mu0) / (2 (3K + mu0)); fixed format, 8 fields x 10 characters"]
+    K, mu0 = ci.bulk, ci.mu0
+    pr = (3 * K - 2 * mu0) / (2 * (3 * K + mu0))
+    p = ci.params
+    n = ci.model
+    txt = ""
+    if n in ("neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh"):
+        c = {k: p.get(k, 0.0) for k in ("C10", "C01", "C11", "C20", "C02", "C30")}
+        txt += f"*MAT_HYPERELASTIC_RUBBER_TITLE\n{ci.name}\n"
+        txt += "$#     mid        ro        pr         n        nv         g      sigf       ref\n"
+        txt += _card([f"{mid:10d}", ro, pr, f"{0:10d}", f"{(ci.prony.n if ci.prony else 0):10d}", 0.0, 0.0, 0.0])
+        txt += "$#     c10       c01       c11       c20       c02       c30    therml\n"
+        txt += _card([c["C10"], c["C01"], c["C11"], c["C20"], c["C02"], c["C30"], 0.0])
+    elif n.startswith("ogden"):
+        N = len(ci.m.moduli)
+        mus = [2 * p[f"mu{i}"] / p[f"alpha{i}"] for i in range(1, N + 1)] + [0.0] * (8 - N)
+        als = [p[f"alpha{i}"] for i in range(1, N + 1)] + [0.0] * (8 - N)
+        notes.append("Ogden W = sum mu_j/alpha_j (...): mu_j(LS-DYNA) = 2 mu_j(Abaqus)/alpha_j [unverified]")
+        txt += f"*MAT_OGDEN_RUBBER_TITLE\n{ci.name}\n"
+        txt += "$#     mid        ro        pr         n        nv         g      sigf       ref\n"
+        txt += _card([f"{mid:10d}", ro, pr, f"{0:10d}", f"{(ci.prony.n if ci.prony else 0):10d}", 0.0, 0.0, 0.0])
+        txt += "$#     mu1       mu2       mu3       mu4       mu5       mu6       mu7       mu8\n" + _card(mus)
+        txt += "$#  alpha1    alpha2    alpha3    alpha4    alpha5    alpha6    alpha7    alpha8\n" + _card(als)
+    else:
+        raise UnsupportedModel(f"{ci.m.label}: not exported to LS-DYNA in v0.1 (*MAT_077 has no such form)")
+    if ci.prony is not None:
+        if ci.basis == "instantaneous":
+            raise UnsupportedModel("LS-DYNA export with Prony expects long-term hyperelastic curves")
+        f = instantaneous_scale(ci.prony, ci.basis)
+        G0 = mu0 * f
+        notes.append("viscoelastic cards: GI = g_i * G0 (absolute), BETAI = 1/tau_i; hyperelastic constants are the "
+                     "long-term response [unverified]")
+        txt += "$#      gi     betai\n"
+        for g, t in zip(ci.prony.g, ci.prony.tau):
+            txt += _card([g * G0, 1.0 / t])
+    return _header(ci, "lsdyna", "$", notes) + txt
+
+
+# --------------------------------------------------------------------- FEBio
+def to_febio(ci: CardInput, mat_id: int = 1) -> str:
+    notes = ["FEBio uncoupled formulation; k = K", "format checked against manual, not run"]
+    p = ci.params
+    n = ci.model
+    K = ci.bulk
+    if n in ("neo_hookean", "mooney_rivlin2"):
+        typ = "Mooney-Rivlin"
+        tags = {"c1": p["C10"], "c2": p.get("C01", 0.0), "k": K}
+    elif n.startswith("ogden"):
+        N = len(ci.m.moduli)
+        typ = "Ogden"
+        tags = {}
+        for i in range(1, N + 1):
+            tags[f"c{i}"] = 2.0 * p[f"mu{i}"]
+            tags[f"m{i}"] = p[f"alpha{i}"]
+        tags["k"] = K
+        notes.append("Ogden W = sum c_i/m_i^2 (...): c_i = 2 mu_i(Abaqus), m_i = alpha_i [unverified]")
+    elif n == "arruda_boyce":
+        typ = "Arruda-Boyce"
+        tags = {"mu": p["mu"], "N": p["lambda_m"] ** 2, "k": K}
+        notes.append("Arruda-Boyce: mu = mu, N = lambda_m^2 [unverified]")
+    else:
+        raise UnsupportedModel(f"{ci.m.label}: not exported to FEBio in v0.1")
+    body = "".join(f"\t\t\t<{k}>{_fmt(v)}</{k}>\n" for k, v in tags.items())
+    if ci.prony is None:
+        xml = f'\t\t<material id="{mat_id}" name="{ci.name}" type="{typ}">\n{body}\t\t</material>\n'
+    else:
+        if ci.basis == "instantaneous":
+            raise UnsupportedModel("FEBio export with Prony expects long-term hyperelastic curves")
+        gi = ci.prony.g_inf
+        notes.append("uncoupled viscoelastic: elastic = long-term response, g0 = 1, g_i(FEBio) = g_i/g_inf "
+                     "[unverified]")
+        ve = "".join(f"\t\t\t<g{i}>{_fmt(g / gi)}</g{i}>\n\t\t\t<t{i}>{_fmt(t)}</t{i}>\n"
+                     for i, (g, t) in enumerate(zip(ci.prony.g, ci.prony.tau), 1))
+        body2 = body.replace("\t\t\t<", "\t\t\t\t<")
+        xml = (f'\t\t<material id="{mat_id}" name="{ci.name}" type="uncoupled viscoelastic">\n'
+               f"\t\t\t<g0>1</g0>\n{ve}\t\t\t<elastic type=\"{typ}\">\n{body2}\t\t\t</elastic>\n\t\t</material>\n")
+    head = _header(ci, "febio", "", notes)
+    return "<!--\n" + head + "-->\n" + xml
+
+
+EXPORTERS: Dict[str, Callable[[CardInput], str]] = {
+    "abaqus": to_abaqus, "calculix": to_calculix, "ansys": to_ansys,
+    "comsol": to_comsol, "lsdyna": to_lsdyna, "febio": to_febio,
+}
+
+SUPPORT = {
+    "abaqus": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
+               "ogden3", "arruda_boyce"},
+    "calculix": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
+                 "ogden3", "arruda_boyce"},
+    "ansys": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
+              "ogden3", "arruda_boyce", "gent"},
+    "comsol": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
+               "ogden3", "arruda_boyce", "gent"},
+    "lsdyna": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
+               "ogden3"},
+    "febio": {"neo_hookean", "mooney_rivlin2", "ogden1", "ogden2", "ogden3", "arruda_boyce"},
+}
+
+
+def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = None, **kw) -> str:
+    """Export a material card.
+
+    ``fit_or_model``: a :class:`~elastocard.fit.FitResult` or a model name (then
+    ``params`` is required). Keywords: name, units, K, prony, basis.
+    """
+    fmt = fmt.lower().replace("-", "").replace("_", "")
+    if fmt not in EXPORTERS:
+        raise ValueError(f"unknown format '{fmt}', expected one of {FORMATS}")
+    if isinstance(fit_or_model, str):
+        if params is None:
+            raise ValueError("params required when a model name is given")
+        model = get_model(fit_or_model).name
+    else:
+        model, params = fit_or_model.model, fit_or_model.params
+    if model not in SUPPORT[fmt]:
+        raise UnsupportedModel(f"{get_model(model).label} cannot be exported to {fmt} in v0.1; supported: "
+                               f"{sorted(SUPPORT[fmt])}")
+    return EXPORTERS[fmt](CardInput(model=model, params=dict(params), **kw))
