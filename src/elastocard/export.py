@@ -13,10 +13,11 @@ the verification status of that format:
                       format follows the vendor documentation as remembered and
                       must be checked by the user before production use.
 
-Compressibility: the fit is incompressible. The card gets an initial bulk
+Compressibility: rubber fits are incompressible. The card gets an initial bulk
 modulus K (default ``K = 1000 * mu0``, Poisson's ratio about 0.4995) via the code's
 own parameter (Abaqus/CalculiX D1 = 2/K, Ansys d = 2/K, COMSOL kappa = K,
-LS-DYNA PR, FEBio k = K).
+LS-DYNA PR, FEBio k = K). The hyperfoam is compressible by construction; its
+bulk modulus follows from (mu_i, alpha_i, nu) and K is not used.
 
 Viscoelasticity: a Prony series (normalized g_i, tau_i) can be attached.
 ``basis`` says what the fitted hyperelastic curves represent: ``"long_term"``
@@ -58,6 +59,8 @@ class CardInput:
 
     @property
     def bulk(self) -> float:
+        if self.m.compressible:
+            return self.m.bulk_modulus([self.params[k] for k in self.m.params])
         return self.K if self.K is not None else 1000.0 * self.mu0
 
     def scaled(self, factor: float) -> Dict[str, float]:
@@ -85,15 +88,16 @@ REFS = {
                "to the authors",
                "unverified"),
     "ansys": ("Ansys Mechanical APDL Material Reference 2025 R2, sec. 4.6 Hyperelasticity (TB,HYPER: NEO, MOONEY, "
-              "YEOH, OGDEN, BOYCE, GENT; TBDATA orders); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean eq. 4-165, "
-              "K = 2/d eq. 4-166, Ogden W = sum mu_i/alpha_i (...) eq. 4-170, Gent read from the equation "
-              "images). Note: Ansys Theory Reference eq. 4-152 gives 19/(7050 lambda_L^6) in its Arruda-Boyce series (Abaqus, "
+              "YEOH, OGDEN, BOYCE, GENT, FOAM; TBDATA orders); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean "
+              "eq. 4-165, K = 2/d eq. 4-166, Ogden foam eq. 4-167, Ogden W = sum mu_i/alpha_i (...) eq. 4-170, Gent "
+              "read from the equation images). Note: Ansys Theory Reference eq. 4-152 gives 19/(7050 lambda_L^6) in its Arruda-Boyce series (Abaqus, "
               "CalculiX, COMSOL: 19/7000); with Ansys's coefficient the stress differs from the fit by < 0.2 % for "
               "lambda_L >= 2, stretch <= 4",
               "manual-checked"),
-    "comsol": ("COMSOL Multiphysics 6.3 Structural Mechanics Module User's Guide: 'Hyperelastic Materials' (theory) "
-               "and 'Hyperelastic Material' (solid mechanics node); Ogden normalization from the COMSOL blog "
-               "'Fitting Measured Data to Different Hyperelastic Material Models'", "manual-checked"),
+    "comsol": ("COMSOL Multiphysics 6.3 Structural Mechanics Module User's Guide: 'Hyperelastic Materials' (theory, "
+               "incl. Storakers foam) and 'Hyperelastic Material' (solid mechanics node); Ogden normalization from "
+               "the COMSOL blog 'Fitting Measured Data to Different Hyperelastic Material Models'",
+               "manual-checked"),
     "lsdyna": ("LS-DYNA Keyword User's Manual Vol. II: *MAT_HYPERELASTIC_RUBBER (*MAT_077_H), *MAT_OGDEN_RUBBER "
                "(*MAT_077_O). *MAT_077_H card layout confirmed from the Ansys/LST rubber webinar (2017-09-07); "
                "Ogden normalization and viscoelastic cards not confirmed (manual unreachable)", "unverified"),
@@ -148,6 +152,21 @@ def _abaqus_like(ci: CardInput, fmt: str) -> str:
         p = ci.scaled(f)
         notes.append(f"hyperelastic moduli written as INSTANTANEOUS moduli (long-term x {f:.6g}); "
                      "no LONG TERM parameter is used")
+    if ci.m.compressible:
+        N = len(ci.m.moduli)
+        vals = []
+        for i in range(1, N + 1):
+            vals += [p[f"mu{i}"], p[f"alpha{i}"]]
+        vals += [p["nu"]] * N
+        notes.append(f"hyperfoam: one Poisson ratio nu = {p['nu']:.6g} for all terms; initial bulk modulus "
+                     f"K0 = {ci.bulk:.6g}")
+        txt = _header(ci, fmt, "**", notes)
+        txt += f"*MATERIAL, NAME={ci.name}\n*HYPERFOAM, N={N}\n" + _lines(vals)
+        if ci.prony is not None:
+            txt += "*VISCOELASTIC, TIME=PRONY\n"
+            for g, t in zip(ci.prony.g, ci.prony.tau):
+                txt += f"{_fmt(g)}, 0., {_fmt(t)}\n"
+        return txt
     D1 = 2.0 / ci.bulk
     # higher-order compressibility terms: Abaqus accepts D_i = 0 (term absent); CalculiX rejects D_i < 1e-30,
     # so it gets D_i = 1e6 D1 (term (J-1)^(2i) / D_i negligible)
@@ -234,6 +253,22 @@ def to_ansys(ci: CardInput, mat: int = 1) -> str:
         head, vals = f"TB,HYPER,{mat},,3,BOYCE", [p["mu"], p["lambda_m"], d]
     elif n == "gent":
         head, vals = f"TB,HYPER,{mat},,3,GENT", [p["mu"], p["Jm"], d]
+    elif ci.m.compressible:
+        N = len(ci.m.moduli)
+        notes[0] = "Ogden compressible foam: compressibility from beta_i (no d)"
+        head, vals = f"TB,HYPER,{mat},,{N},FOAM", []
+        for i in range(1, N + 1):
+            a = p[f"alpha{i}"]
+            vals += [2.0 * p[f"mu{i}"] / a, a]
+        nu = p["nu"]
+        beta = nu / (1.0 - 2.0 * nu)
+        if abs(beta) < 1e-6:
+            notes.append(f"beta = {beta:.3g} written as 1e-6: Ansys divides by beta (eq. 4-167); the stress "
+                         "changes by less than 1e-5 relative")
+            beta = 1e-6
+        vals += [beta] * N
+        notes.append("Ansys foam W = sum mu_i/alpha_i (...) + sum mu_i/(alpha_i beta_i) (J^(-alpha_i beta_i) - 1): "
+                     "mu_i(Ansys) = 2 mu_i(Abaqus)/alpha_i, beta_i = nu/(1 - 2 nu)")
     else:  # pragma: no cover
         raise UnsupportedModel(n)
     txt = _header(ci, "ansys", "!", notes)
@@ -282,7 +317,18 @@ def to_comsol(ci: CardInput, stress_unit: str = "Pa", time_unit: str = "s") -> s
                  ("N_ab", p["lambda_m"] ** 2, "", "Arruda-Boyce number of segments N = lambda_m^2")]
     elif n == "gent":
         rows += [("mu_gent", p["mu"], u, "Gent shear modulus"), ("jm_gent", p["Jm"], "", "Gent jm")]
-    rows.append(("kappa", ci.bulk, u, "initial bulk modulus"))
+    elif ci.m.compressible:
+        N = len(ci.m.moduli)
+        beta = p["nu"] / (1.0 - 2.0 * p["nu"])
+        notes.append("Storakers: W = sum 2 mu_k/alpha_k^2 (... - 3 + (J^(-alpha_k beta_k) - 1)/beta_k), the Abaqus "
+                     "hyperfoam form: mu_k, alpha_k unchanged, beta_k = nu/(1 - 2 nu). The sign of the J exponent "
+                     "is read from a low-resolution equation image; -alpha_k beta_k is the only stress-free choice")
+        for i in range(1, N + 1):
+            rows.append((f"mu_st{i}", p[f"mu{i}"], u, f"Storakers shear modulus term {i}"))
+            rows.append((f"alpha_st{i}", p[f"alpha{i}"], "", f"Storakers alpha term {i}"))
+            rows.append((f"beta_st{i}", beta, "", f"Storakers beta term {i}"))
+    if not ci.m.compressible:
+        rows.append(("kappa", ci.bulk, u, "initial bulk modulus"))
     if ci.prony is not None:
         f = instantaneous_scale(ci.prony, ci.basis)
         G0 = ci.mu0 * f
@@ -394,15 +440,16 @@ EXPORTERS: Dict[str, Callable[[CardInput], str]] = {
     "comsol": to_comsol, "lsdyna": to_lsdyna, "febio": to_febio,
 }
 
+_FOAM = {"hyperfoam1", "hyperfoam2", "hyperfoam3"}
 SUPPORT = {
     "abaqus": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
-               "ogden3", "arruda_boyce"},
+               "ogden3", "arruda_boyce"} | _FOAM,
     "calculix": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
-                 "ogden3", "arruda_boyce"},
+                 "ogden3", "arruda_boyce"} | _FOAM,
     "ansys": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
-              "ogden3", "arruda_boyce", "gent"},
+              "ogden3", "arruda_boyce", "gent"} | _FOAM,
     "comsol": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
-               "ogden3", "arruda_boyce", "gent"},
+               "ogden3", "arruda_boyce", "gent"} | _FOAM,
     "lsdyna": {"neo_hookean", "mooney_rivlin2", "mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden1", "ogden2",
                "ogden3"},
     "febio": {"neo_hookean", "mooney_rivlin2", "ogden1", "ogden2", "ogden3", "arruda_boyce"},
@@ -412,7 +459,8 @@ SUPPORT = {
 def stability_notes(modes: Dict) -> List[str]:
     """Header lines with the Drucker-stable stretch range per mode (0.1 <= lambda <= 10 checked)."""
     if all(v.get("fully_stable") for v in modes.values()):
-        return ["Drucker stability: stable in uniaxial, equibiaxial and pure shear for 0.1 <= stretch <= 10"]
+        names = ", ".join(k.replace("_", " ") for k in modes)
+        return [f"Drucker stability: stable in {names} for 0.1 <= stretch <= 10"]
     out = ["Drucker stability: NOT stable everywhere on 0.1 <= stretch <= 10; keep the deformation inside:"]
     for k, v in modes.items():
         lo, hi = v["stable_range"]
@@ -438,6 +486,12 @@ def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = Non
         if "notes" not in kw:
             kw["notes"] = stability_notes(fit_or_model.stability.to_dict()["modes"])
     if model not in SUPPORT[fmt]:
-        raise UnsupportedModel(f"{get_model(model).label} cannot be exported to {fmt} in v0.1; supported: "
+        why = ""
+        if model in _FOAM and fmt == "lsdyna":
+            why = (" (*MAT_HILL_FOAM / *MAT_177 is the matching LS-DYNA model, but its card layout could not be "
+                   "checked against the manual)")
+        elif model in _FOAM and fmt == "febio":
+            why = " (FEBio has no Ogden-Hill hyperfoam material)"
+        raise UnsupportedModel(f"{get_model(model).label} cannot be exported to {fmt}{why}; supported: "
                                f"{sorted(SUPPORT[fmt])}")
     return EXPORTERS[fmt](CardInput(model=model, params=dict(params), **kw))

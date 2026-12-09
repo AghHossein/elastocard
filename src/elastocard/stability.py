@@ -1,4 +1,4 @@
-"""Drucker stability check for incompressible hyperelastic models.
+"""Drucker stability check for hyperelastic models.
 
 Criterion (as in the Abaqus Analysis User's Guide, "Hyperelastic behavior of
 rubberlike materials", section on Drucker stability): d tau : d eps > 0 for every
@@ -6,7 +6,9 @@ admissible increment, with tau the Kirchhoff stress and eps the logarithmic
 strain. For an incompressible material the increments satisfy
 d eps_1 + d eps_2 + d eps_3 = 0, so the pressure drops out and the criterion is
 positive definiteness of the 2x2 matrix  M = T^T H T,  H_ij = d tau_i / d eps_j,
-T = [[1, 0], [0, 1], [-1, -1]], evaluated in the principal frame.
+T = [[1, 0], [0, 1], [-1, -1]], evaluated in the principal frame. For a
+compressible model (hyperfoam) every increment is admissible and the criterion is
+positive definiteness of H itself; the volumetric path is checked as well.
 
 The material is checked on the uniaxial, equibiaxial and pure-shear paths for
 stretches lambda in [0.1, 10] (default), i.e. nominal strain -0.9 ... 9 in
@@ -79,9 +81,11 @@ class StabilityReport:
 
 
 def drucker_matrix_min_eig(model: Model, p, lam3: np.ndarray) -> np.ndarray:
+    """Smallest eigenvalue of the Drucker matrix. Incompressible: T^T H T (isochoric
+    increments only). Compressible: H itself (all increments are admissible)."""
     H = model.dtau_deps(lam3, p)
     H = 0.5 * (H + np.transpose(H, (0, 2, 1)))
-    M = np.einsum("ia,nij,jb->nab", _T, H, _T)
+    M = H if model.compressible else np.einsum("ia,nij,jb->nab", _T, H, _T)
     with np.errstate(invalid="ignore"):
         ev = np.full(M.shape[0], np.nan)
         ok = np.all(np.isfinite(M), axis=(1, 2))
@@ -91,15 +95,20 @@ def drucker_matrix_min_eig(model: Model, p, lam3: np.ndarray) -> np.ndarray:
 
 
 def check_stability(model: Model | str, p, lam_min: float = 0.1, lam_max: float = 10.0, n: int = 2001,
-                    modes=MODES) -> StabilityReport:
-    """Drucker stability of ``model`` with parameters ``p`` on the three test paths."""
+                    modes=None) -> StabilityReport:
+    """Drucker stability of ``model`` with parameters ``p`` on the test paths.
+
+    Default paths: uniaxial, equibiaxial, pure shear; compressible models also volumetric.
+    """
     if isinstance(model, str):
         model = get_model(model)
+    if modes is None:
+        modes = MODES + ("volumetric",) if model.compressible else MODES
     lam = np.unique(np.concatenate([np.geomspace(lam_min, lam_max, n), [1.0]]))
     rep = StabilityReport(model.name, lam_min, lam_max)
     i1 = int(np.argmin(np.abs(lam - 1.0)))
     for mode in modes:
-        L = mode_stretches(mode, lam)
+        L = model.kinematics(mode, lam, p)
         ev = drucker_matrix_min_eig(model, p, L)
         undefined = ~np.isfinite(ev)
         bad = (ev <= 0) & ~undefined

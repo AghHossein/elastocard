@@ -156,7 +156,7 @@ def check_card(model: str, params: Dict[str, float], solver: str = "calculix", m
     path, relative to the largest stress on the path)."""
     m = get_model(model)
     p = [params[k] for k in m.params]
-    K = k_ratio * m.shear_modulus(p)
+    K = None if m.compressible else k_ratio * m.shear_modulus(p)
     if solver != "calculix":
         raise ValueError("only solver='calculix' is runnable in v0.1 (FEBio: no executable available)")
     body = export_card(model, "calculix", params, name="CHECK", K=K)

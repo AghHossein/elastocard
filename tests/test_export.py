@@ -27,7 +27,44 @@ P = {
     "ogden1": {"mu1": 0.4, "alpha1": 2.5},
     "ogden2": {"mu1": 0.6, "alpha1": 1.8, "mu2": 0.003, "alpha2": 6.0},
     "ogden3": {"mu1": 0.63, "alpha1": 1.3, "mu2": 0.0012, "alpha2": 5.0, "mu3": -0.01, "alpha3": -2.0},
+    "hyperfoam1": {"mu1": 0.05, "alpha1": 6.0, "nu": 0.2},
+    "hyperfoam2": {"mu1": 0.08, "alpha1": 8.0, "mu2": 0.002, "alpha2": -4.0, "nu": 0.1},
+    "hyperfoam3": {"mu1": 0.06, "alpha1": 5.0, "mu2": 0.01, "alpha2": -3.0, "mu3": 0.004, "alpha3": 12.0, "nu": 0.0},
 }
+
+
+def p_foam(W):
+    """Uniaxial nominal stress of a compressible energy W(l1, l2, l3): lateral stretch s from
+    dW/dl2 (l, s, s) = 0 by root finding, P = dW/dl1 (central differences); independent of
+    the closed form used in elastocard."""
+    from scipy.optimize import brentq
+
+    h = 1e-6
+
+    def d(i, l):
+        lp, lm = list(l), list(l)
+        lp[i] += h
+        lm[i] -= h
+        return (W(*lp) - W(*lm)) / (2 * h)
+
+    out = []
+    for lam in LAM:
+        f = lambda ls: d(1, (lam, np.exp(ls), np.exp(ls)))
+        s = np.exp(brentq(f, -5, 5, xtol=1e-14))
+        out.append(d(0, (lam, s, s)))
+    return np.array(out)
+
+
+def W_hill(mus, als, betas, norm):
+    def W(l1, l2, l3):
+        J = l1 * l2 * l3
+        w = 0.0
+        for m, a, b in zip(mus, als, betas):
+            vol = (J ** (-a * b) - 1) / b if b != 0 else -a * np.log(J)
+            k = 2 * m / a**2 if norm == "2mu/a^2" else m / a
+            w += k * (l1**a + l2**a + l3**a - 3 + vol)
+        return w
+    return W
 
 
 def p_inv(W1, W2=0.0):
@@ -66,7 +103,7 @@ def nums(s):
 # ----------------------------------------------------------------- parsers
 def eval_abaqus(card, model):
     lines = [l for l in card.splitlines() if l and not l.startswith("**")]
-    i = next(k for k, l in enumerate(lines) if l.upper().startswith("*HYPERELASTIC"))
+    i = next(k for k, l in enumerate(lines) if l.upper().startswith(("*HYPERELASTIC", "*HYPERFOAM")))
     kw = lines[i].upper()
     v = []
     for l in lines[i + 1:]:
@@ -86,6 +123,10 @@ def eval_abaqus(card, model):
         return p_ogden(v[0:2 * N:2], v[1:2 * N:2], "2mu/a^2")
     if "ARRUDA" in kw:
         return p_ab(v[0], v[1] ** 2)
+    if "HYPERFOAM" in kw:  # mu1, alpha1, ..., muN, alphaN, nu1..nuN; beta = nu/(1-2nu)
+        N = int(kw.split("N=")[1])
+        nus = v[2 * N:3 * N]
+        return p_foam(W_hill(v[0:2 * N:2], v[1:2 * N:2], [n / (1 - 2 * n) for n in nus], "2mu/a^2"))
     raise AssertionError(kw)
 
 
@@ -112,6 +153,9 @@ def eval_ansys(card, model):
         return p_ab(v[0], v[1] ** 2)
     if opt == "GENT":
         return p_gent(v[0], v[1])
+    if opt == "FOAM":  # eq. 4-167: W = sum mu/a (...-3) + sum mu/(a b) (J^-ab - 1)
+        N = npts
+        return p_foam(W_hill(v[0:2 * N:2], v[1:2 * N:2], v[2 * N:3 * N], "mu/a"))
     raise AssertionError(opt)
 
 
@@ -135,6 +179,10 @@ def eval_comsol(card, model):
         return p_ab(d["mu0_ab"], d["N_ab"])
     if "mu_gent" in d:
         return p_gent(d["mu_gent"], d["jm_gent"])
+    if "mu_st1" in d:
+        n = sum(1 for k in d if k.startswith("mu_st"))
+        g = lambda k: [d[f"{k}{i}"] for i in range(1, n + 1)]
+        return p_foam(W_hill(g("mu_st"), g("alpha_st"), g("beta_st"), "2mu/a^2"))
     raise AssertionError(d)
 
 
@@ -186,7 +234,9 @@ def test_roundtrip_uniaxial(fmt, model):
         got = p_ogden_cm([tags[f"c{i}"] for i in range(1, n + 1)], [tags[f"m{i}"] for i in range(1, n + 1)])
     else:
         got = EVAL[fmt](card, model)
-    tol = 2e-4 if fmt == "lsdyna" else 1e-8  # LS-DYNA fixed 10-character fields
+    tol = 2e-4 if fmt == "lsdyna" else 1e-6 if model.startswith("hyperfoam") else 1e-8  # LS-DYNA: 10-char fields
+    if model.startswith("hyperfoam") and fmt == "ansys" and P[model]["nu"] == 0.0:
+        tol = 1e-5  # beta = 0 is written as 1e-6 (Ansys divides by beta)
     np.testing.assert_allclose(got, ref, rtol=tol, atol=tol * np.max(np.abs(ref)))
     assert "format reference:" in card and "units: MPa, mm, s" in card
 
@@ -218,3 +268,9 @@ def test_basis_conversion_consistent():
         c10_co = float(re.search(r"^C10 ([-+0-9.eE]+)", co, re.M).group(1))
         assert c10_co == pytest.approx(lt, rel=1e-8)
         assert c10_ab == pytest.approx(lt / pr.g_inf, rel=1e-8)
+
+
+def test_foam_not_exported_where_unsupported():
+    for fmt in ("lsdyna", "febio"):
+        with pytest.raises(UnsupportedModel):
+            export_card("hyperfoam1", fmt, P["hyperfoam1"])

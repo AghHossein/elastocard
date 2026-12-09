@@ -17,6 +17,9 @@ PARAMS = {
     "ogden1": {"mu1": 0.4, "alpha1": 2.5},
     "ogden2": {"mu1": 0.6, "alpha1": 1.8, "mu2": 0.003, "alpha2": 6.0},
     "ogden3": {"mu1": 0.63, "alpha1": 1.3, "mu2": 0.0012, "alpha2": 5.0, "mu3": -0.01, "alpha3": -2.0},
+    "hyperfoam1": {"mu1": 0.05, "alpha1": 6.0, "nu": 0.2},
+    "hyperfoam2": {"mu1": 0.08, "alpha1": 8.0, "mu2": 0.002, "alpha2": -4.0, "nu": 0.1},
+    "hyperfoam3": {"mu1": 0.06, "alpha1": 5.0, "mu2": 0.01, "alpha2": -3.0, "mu3": 0.004, "alpha3": 12.0, "nu": 0.0},
 }
 
 

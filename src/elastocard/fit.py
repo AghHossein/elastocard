@@ -17,6 +17,9 @@ Method
   projection over the shape parameters from a grid of starts, then polished
   jointly. Ogden exponents keep the sign of their start, 0.2 <= |alpha| <= 30.
   Fits whose moduli cancel (max |mu_i| > 100 mu0) are discarded when others exist.
+* Hyperfoam (compressible): separable in mu_i for fixed (alpha_i, nu), solved the
+  same way; -0.4 <= nu <= 0.45. With data from one deformation mode only, nu is
+  fixed at 0 (typical of open-cell foams) unless ``fixed={"nu": ...}`` is given.
 * Among the candidates, the best one that is Drucker-stable over the stretch
   range of each curve (in that curve's mode) is returned when ``prefer_stable``;
   otherwise the best one, with a warning.
@@ -34,6 +37,7 @@ from .models import MODES, Model, get_model, nominal_stress
 from .stability import StabilityReport, check_stability
 
 ALPHA_MIN, ALPHA_MAX = 0.2, 30.0  # bounds on |alpha_i| of Ogden terms
+NU_MIN, NU_MAX = -0.4, 0.45  # bounds on the hyperfoam Poisson ratio
 MAX_MODULUS_RATIO = 100.0  # fits with max |mu_i| > ratio * mu0 are treated as ill-conditioned
 
 
@@ -172,6 +176,11 @@ def _residual_full(model, curves, scales, p):
 
 
 def _starts(model: Model, curves) -> List[np.ndarray]:
+    if model.kind == "hyperfoam":
+        n = len(model.moduli)
+        grid = (-8, -4, -2, -1, 1, 2, 4, 8, 12)
+        al = [np.array(c, float) for c in itertools.combinations(grid, n)]
+        return [np.concatenate([a, [nu]]) for a in al for nu in (0.0, 0.25)]
     if model.kind == "ogden":
         n = len(model.moduli)
         if n == 1:
@@ -197,6 +206,11 @@ def _I1(c: TestCurve):
 
 
 def _shape_bounds(model, s0, curves):
+    if model.kind == "hyperfoam":
+        a = s0[:-1]
+        lo = np.concatenate([np.where(a > 0, ALPHA_MIN, -ALPHA_MAX), [NU_MIN]])
+        hi = np.concatenate([np.where(a > 0, ALPHA_MAX, -ALPHA_MIN), [NU_MAX]])
+        return lo, hi
     if model.kind == "ogden":
         lo = np.where(s0 > 0, ALPHA_MIN, -ALPHA_MAX)
         hi = np.where(s0 > 0, ALPHA_MAX, -ALPHA_MIN)
@@ -235,8 +249,11 @@ def _stable_on_data(model, p, curves) -> bool:
 
 # ---------------------------------------------------------------------- fit
 def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "relative", floor: float = 0.05,
-        prefer_stable: bool = True, lam_check=(0.1, 10.0)) -> FitResult:
-    """Fit ``model`` to one or several test curves. See module docstring."""
+        prefer_stable: bool = True, lam_check=(0.1, 10.0), fixed: Dict[str, float] | None = None) -> FitResult:
+    """Fit ``model`` to one or several test curves. See module docstring.
+
+    ``fixed`` holds shape parameters kept at given values (e.g. ``{"nu": 0.0}`` for hyperfoam).
+    """
     if isinstance(curves, TestCurve):
         curves = [curves]
     curves = list(curves)
@@ -246,9 +263,28 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
     scales = _scales(curves, error, floor)
     b = _rhs(curves, scales)
     lin, shp = _split(m)
+    fixed = dict(fixed or {})
+    pre_warnings = []
+    if m.compressible and "nu" not in fixed and len({c.mode for c in curves}) < 2:
+        fixed["nu"] = 0.0
+        pre_warnings.append("data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed "
+                            "(typical of open-cell foams); give lateral-strain or a second mode, or fix nu yourself")
+    for k in fixed:
+        if k not in m.params or m.params.index(k) not in shp:
+            raise ValueError(f"only shape parameters of {m.name} can be fixed, not '{k}'")
+    fix_idx = [m.params.index(k) for k in fixed]
+    fix_val = np.array([float(fixed[k]) for k in fixed])
+    free_mask = np.array([i not in fix_idx for i in shp], dtype=bool)  # over shp
+    shp_fix_pos = [shp.index(i) for i in fix_idx]
     npts = sum(len(c.stress) for c in curves)
-    if npts < len(m.params):
-        raise ValueError(f"{npts} data points for {len(m.params)} parameters")
+    if npts < len(m.params) - len(fixed):
+        raise ValueError(f"{npts} data points for {len(m.params) - len(fixed)} parameters")
+
+    def s_full(s_free):
+        s = np.zeros(len(shp))
+        s[free_mask] = s_free
+        s[shp_fix_pos] = fix_val
+        return s
 
     cands = []
     if m.linear:
@@ -257,7 +293,7 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         cands.append(p)
     else:
         def solve_lin(s):
-            A = _design(m, curves, scales, lin, shp, s)
+            A = _design(m, curves, scales, lin, shp, s_full(s))
             mu, *_ = np.linalg.lstsq(A, b, rcond=None)
             return A, mu
 
@@ -266,29 +302,37 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
             r = A @ mu - b
             return np.where(np.isfinite(r), r, 1e6)
 
+        seen = set()
         for s0 in _starts(m, curves):
             lo, hi = _shape_bounds(m, s0, curves)
-            s0 = np.clip(s0, lo, hi)
+            s0, lo, hi = np.clip(s0, lo, hi)[free_mask], lo[free_mask], hi[free_mask]
+            if tuple(s0) in seen:
+                continue
+            seen.add(tuple(s0))
             try:
                 rs = least_squares(r_vp, s0, bounds=(lo, hi), x_scale="jac", max_nfev=400)
             except Exception:  # pragma: no cover - defensive, a bad start must not kill the fit
                 continue
             _, mu = solve_lin(rs.x)
             p = np.zeros(len(m.params))
-            p[lin], p[shp] = mu, rs.x
-            # joint polish (all parameters), shape bounds kept
+            p[lin], p[shp] = mu, s_full(rs.x)
+            # joint polish (all free parameters), shape bounds kept
+            free = [i for i in range(len(p)) if i not in fix_idx]
             lo_f = np.full(len(p), -np.inf)
             hi_f = np.full(len(p), np.inf)
-            lo_f[shp], hi_f[shp] = lo, hi
+            shp_free = [i for i, f in zip(shp, free_mask) if f]
+            lo_f[shp_free], hi_f[shp_free] = lo, hi
             p = np.clip(p, lo_f, hi_f)
 
             def r_full(q):
-                r = _residual_full(m, curves, scales, q)
+                pp = p.copy()
+                pp[free] = q
+                r = _residual_full(m, curves, scales, pp)
                 return np.where(np.isfinite(r), r, 1e6)
 
             try:
-                rf = least_squares(r_full, p, bounds=(lo_f, hi_f), x_scale="jac", max_nfev=2000)
-                p = rf.x
+                rf = least_squares(r_full, p[free], bounds=(lo_f[free], hi_f[free]), x_scale="jac", max_nfev=2000)
+                p[free] = rf.x
             except Exception:  # pragma: no cover
                 pass
             cands.append(p)
@@ -318,7 +362,7 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         if all(abs(c - c2) > 1e-8 * max(c, c2) + 1e-30 for c2, _ in uniq):
             uniq.append((c, p))
 
-    warnings = []
+    warnings = list(pre_warnings)
     k_chosen = 0
     if prefer_stable:
         for k, (c, p) in enumerate(uniq):
@@ -340,8 +384,8 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         warnings.append(f"fitted to {modes[0]} data only: predictions in other deformation modes are not "
                         "constrained by data; test them before use")
     if not stab.stable:
-        warnings.append("not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); "
-                        "keep simulations inside the stable range")
+        warnings.append(f"not Drucker-stable everywhere on {lam_check[0]:g} <= lambda <= {lam_check[1]:g} "
+                        "(see stability report); keep simulations inside the stable range")
     if not m.linear:
         lin_idx, _ = _split(m)
         mu0 = abs(m.shear_modulus(p))
