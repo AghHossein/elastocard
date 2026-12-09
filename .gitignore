@@ -1,0 +1,13 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+*.frd
+*.dat
+*.sta
+*.cvg
+*.12d
+*.xplt
+*.log
+checks_out/

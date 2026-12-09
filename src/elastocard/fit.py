@@ -1,0 +1,361 @@
+"""Least-squares fitting of hyperelastic models to homogeneous test curves.
+
+Data: one or several curves of nominal (engineering) stress versus stretch in
+uniaxial, equibiaxial or pure-shear (planar) tension/compression, assumed
+incompressible.
+
+Method
+------
+* Residual of point i of curve k: (P_model - P_i) / s_i / sqrt(n_k), with
+  s_i = max(|P_i|, floor * max_k |P|) for the default ``error="relative"`` and
+  s_i = max_k |P| for ``error="absolute"``. Dividing by sqrt(n_k) gives every curve
+  the same total weight regardless of its number of points.
+* Models linear in their parameters (Neo-Hookean, Mooney-Rivlin, Yeoh) are
+  solved exactly by linear least squares.
+* Ogden, Arruda-Boyce and Gent are separable (linear in the moduli for fixed
+  shape parameters alpha_i, lambda_m, J_m). They are solved by variable
+  projection over the shape parameters from a grid of starts, then polished
+  jointly. Ogden exponents keep the sign of their start (alpha = 0 is excluded).
+* Among the candidates, the best one that is Drucker-stable over the stretch
+  range of each curve (in that curve's mode) is returned when ``prefer_stable``;
+  otherwise the best one, with a warning.
+"""
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Sequence
+
+import numpy as np
+from scipy.optimize import least_squares
+
+from .models import MODES, Model, get_model, nominal_stress
+from .stability import StabilityReport, check_stability
+
+
+@dataclass
+class TestCurve:
+    __test__ = False  # not a pytest test class
+    """One measured curve. ``stretch`` = 1 + engineering strain."""
+
+    mode: str
+    stretch: np.ndarray
+    stress: np.ndarray  # nominal stress, any consistent unit
+    label: str = ""
+
+    def __post_init__(self):
+        if self.mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}, got '{self.mode}'")
+        self.stretch = np.asarray(self.stretch, dtype=float).ravel()
+        self.stress = np.asarray(self.stress, dtype=float).ravel()
+        if self.stretch.shape != self.stress.shape:
+            raise ValueError("stretch and stress must have the same length")
+        if np.any(self.stretch <= 0):
+            raise ValueError("stretches must be positive (did you pass strain? use TestCurve.from_strain)")
+        keep = np.abs(self.stretch - 1.0) > 1e-12  # the origin carries no information
+        self.stretch, self.stress = self.stretch[keep], self.stress[keep]
+
+    @classmethod
+    def from_strain(cls, mode, strain, stress, label=""):
+        return cls(mode, 1.0 + np.asarray(strain, dtype=float), stress, label)
+
+
+@dataclass
+class ModeError:
+    mode: str
+    n: int
+    rms_rel: float  # root-mean-square relative error (scale s_i)
+    max_rel: float
+    r2: float
+
+
+@dataclass
+class FitResult:
+    model: str
+    params: Dict[str, float]
+    errors: List[ModeError]
+    stability: StabilityReport
+    warnings: List[str] = field(default_factory=list)
+    modes_fitted: List[str] = field(default_factory=list)
+    stretch_range: Dict[str, List[float]] = field(default_factory=dict)
+    error_measure: str = "relative"
+    alternatives: List[Dict] = field(default_factory=list)
+
+    @property
+    def p(self) -> np.ndarray:
+        return np.array([self.params[k] for k in get_model(self.model).params])
+
+    @property
+    def shear_modulus(self) -> float:
+        return get_model(self.model).shear_modulus(self.p)
+
+    def predict(self, mode: str, stretch) -> np.ndarray:
+        return nominal_stress(get_model(self.model), self.p, mode, stretch)
+
+    def to_dict(self) -> dict:
+        return {
+            "model": self.model,
+            "convention": "Abaqus/CalculiX (see elastocard.models)",
+            "params": self.params,
+            "initial_shear_modulus": self.shear_modulus,
+            "error_measure": self.error_measure,
+            "errors": [e.__dict__ for e in self.errors],
+            "modes_fitted": self.modes_fitted,
+            "stretch_range": self.stretch_range,
+            "stability": self.stability.to_dict(),
+            "warnings": self.warnings,
+        }
+
+    def summary(self) -> str:
+        m = get_model(self.model)
+        out = [f"{m.label}: " + ", ".join(f"{k} = {v:.6g}" for k, v in self.params.items()),
+               f"  initial shear modulus mu0 = {self.shear_modulus:.6g}"]
+        for e in self.errors:
+            out.append(f"  {e.mode:12s} n={e.n:3d}  rms rel err {100*e.rms_rel:6.2f} %  max {100*e.max_rel:6.2f} %  R2 {e.r2:.5f}")
+        out.append(self.stability.summary())
+        out += [f"  WARNING: {w}" for w in self.warnings]
+        return "\n".join(out)
+
+
+# ------------------------------------------------------------------ helpers
+def _scales(curves, error, floor):
+    out = []
+    for c in curves:
+        pmax = np.max(np.abs(c.stress))
+        if error == "relative":
+            s = np.maximum(np.abs(c.stress), floor * pmax)
+        elif error == "absolute":
+            s = np.full_like(c.stress, pmax)
+        else:
+            raise ValueError("error must be 'relative' or 'absolute'")
+        out.append(s * np.sqrt(len(c.stress)))
+    return out
+
+
+def _split(model: Model):
+    """Indices of linear (moduli) and shape parameters."""
+    if model.linear:
+        return list(range(len(model.params))), []
+    lin = [i for i, k in enumerate(model.params) if k in model.moduli]
+    shp = [i for i in range(len(model.params)) if i not in lin]
+    return lin, shp
+
+
+def _design(model, curves, scales, lin, shp, s):
+    """Weighted design matrix of the linear parameters for shape params s."""
+    p = np.zeros(len(model.params))
+    p[shp] = s
+    rows = []
+    for c, sc in zip(curves, scales):
+        cols = []
+        for i in lin:
+            # nominal stress is linear in the moduli for fixed shape parameters
+            q = p.copy()
+            q[lin] = 0.0
+            q[i] = 1.0
+            cols.append(nominal_stress(model, q, c.mode, c.stretch))
+        rows.append(np.stack(cols, axis=1) / sc[:, None])
+    return np.vstack(rows)
+
+
+def _rhs(curves, scales):
+    return np.concatenate([c.stress / sc for c, sc in zip(curves, scales)])
+
+
+def _residual_full(model, curves, scales, p):
+    return np.concatenate([(nominal_stress(model, p, c.mode, c.stretch) - c.stress) / sc
+                           for c, sc in zip(curves, scales)])
+
+
+def _starts(model: Model, curves) -> List[np.ndarray]:
+    if model.kind == "ogden":
+        n = len(model.moduli)
+        if n == 1:
+            return [np.array([a]) for a in (-8, -4, -2, -1, 1, 1.5, 2, 3, 4, 6, 8, 12)]
+        grid = (-8, -4, -2, -1, 1, 2, 3, 5, 8)
+        out = [np.array(c, float) for c in itertools.combinations(grid, n)]
+        if n == 3:
+            out.append(np.array([1.3, 5.0, -2.0]))
+        return out
+    if model.name == "arruda_boyce":
+        return [np.array([v]) for v in (1.2, 1.5, 2.0, 3.0, 5.0, 8.0, 15.0, 30.0)]
+    if model.name == "gent":
+        xmax = max(np.max(_I1(c) - 3.0) for c in curves)
+        return [np.array([xmax * f]) for f in (1.02, 1.2, 1.5, 2, 4, 10, 30, 100)]
+    raise ValueError(model.name)
+
+
+def _I1(c: TestCurve):
+    from .models import mode_stretches
+
+    L = mode_stretches(c.mode, c.stretch)
+    return (L**2).sum(axis=1)
+
+
+def _shape_bounds(model, s0, curves):
+    if model.kind == "ogden":
+        lo = np.where(s0 > 0, 0.05, -50.0)
+        hi = np.where(s0 > 0, 50.0, -0.05)
+        return lo, hi
+    if model.name == "arruda_boyce":
+        return np.array([1.0001]), np.array([1e3])
+    if model.name == "gent":
+        xmax = max(np.max(_I1(c) - 3.0) for c in curves)
+        return np.array([xmax * (1 + 1e-6)]), np.array([1e6])
+    raise ValueError(model.name)
+
+
+def _errors(model, p, curves, error, floor) -> List[ModeError]:
+    out = []
+    for c in curves:
+        pm = nominal_stress(model, p, c.mode, c.stretch)
+        pmax = np.max(np.abs(c.stress))
+        s = np.maximum(np.abs(c.stress), floor * pmax) if error == "relative" else np.full_like(c.stress, pmax)
+        rel = (pm - c.stress) / s
+        ss_tot = np.sum((c.stress - c.stress.mean()) ** 2)
+        r2 = 1.0 - np.sum((pm - c.stress) ** 2) / ss_tot if ss_tot > 0 else float("nan")
+        out.append(ModeError(c.mode + (f" ({c.label})" if c.label else ""), len(c.stress),
+                             float(np.sqrt(np.mean(rel**2))), float(np.max(np.abs(rel))), float(r2)))
+    return out
+
+
+def _stable_on_data(model, p, curves) -> bool:
+    for c in curves:
+        lo, hi = float(np.min(c.stretch)), float(np.max(c.stretch))
+        lo, hi = min(lo, 1.0), max(hi, 1.0)
+        rep = check_stability(model, p, lam_min=max(lo, 1e-3), lam_max=hi, n=201, modes=(c.mode,))
+        if not rep.stable:
+            return False
+    return True
+
+
+# ---------------------------------------------------------------------- fit
+def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "relative", floor: float = 0.05,
+        prefer_stable: bool = True, lam_check=(0.1, 10.0)) -> FitResult:
+    """Fit ``model`` to one or several test curves. See module docstring."""
+    if isinstance(curves, TestCurve):
+        curves = [curves]
+    curves = list(curves)
+    if not curves:
+        raise ValueError("no data")
+    m = get_model(model)
+    scales = _scales(curves, error, floor)
+    b = _rhs(curves, scales)
+    lin, shp = _split(m)
+    npts = sum(len(c.stress) for c in curves)
+    if npts < len(m.params):
+        raise ValueError(f"{npts} data points for {len(m.params)} parameters")
+
+    cands = []
+    if m.linear:
+        A = _design(m, curves, scales, lin, shp, np.array([]))
+        p, *_ = np.linalg.lstsq(A, b, rcond=None)
+        cands.append(p)
+    else:
+        def solve_lin(s):
+            A = _design(m, curves, scales, lin, shp, s)
+            mu, *_ = np.linalg.lstsq(A, b, rcond=None)
+            return A, mu
+
+        def r_vp(s):
+            A, mu = solve_lin(s)
+            r = A @ mu - b
+            return np.where(np.isfinite(r), r, 1e6)
+
+        for s0 in _starts(m, curves):
+            lo, hi = _shape_bounds(m, s0, curves)
+            s0 = np.clip(s0, lo, hi)
+            try:
+                rs = least_squares(r_vp, s0, bounds=(lo, hi), x_scale="jac", max_nfev=400)
+            except Exception:  # pragma: no cover - defensive, a bad start must not kill the fit
+                continue
+            _, mu = solve_lin(rs.x)
+            p = np.zeros(len(m.params))
+            p[lin], p[shp] = mu, rs.x
+            # joint polish (all parameters), shape bounds kept
+            lo_f = np.full(len(p), -np.inf)
+            hi_f = np.full(len(p), np.inf)
+            lo_f[shp], hi_f[shp] = lo, hi
+            p = np.clip(p, lo_f, hi_f)
+
+            def r_full(q):
+                r = _residual_full(m, curves, scales, q)
+                return np.where(np.isfinite(r), r, 1e6)
+
+            try:
+                rf = least_squares(r_full, p, bounds=(lo_f, hi_f), x_scale="jac", max_nfev=2000)
+                p = rf.x
+            except Exception:  # pragma: no cover
+                pass
+            cands.append(p)
+
+    scored = []
+    for p in cands:
+        r = _residual_full(m, curves, scales, p)
+        if not np.all(np.isfinite(r)):
+            continue
+        scored.append((float(r @ r), p))
+    if not scored:
+        raise RuntimeError("no finite fit found")
+    scored.sort(key=lambda t: t[0])
+    # de-duplicate
+    uniq = []
+    for c, p in scored:
+        if all(abs(c - c2) > 1e-10 * max(1.0, c) for c2, _ in uniq):
+            uniq.append((c, p))
+
+    warnings = []
+    chosen = uniq[0]
+    if prefer_stable:
+        for c, p in uniq:
+            if _stable_on_data(m, p, curves):
+                chosen = (c, p)
+                break
+        else:
+            warnings.append("no candidate is Drucker-stable over the stretch range of the data")
+        if chosen is not uniq[0]:
+            warnings.append(
+                f"best unconstrained candidate was Drucker-unstable on the data range; a stable one with "
+                f"cost {chosen[0]:.3g} (vs {uniq[0][0]:.3g}) was chosen")
+    p = chosen[1]
+
+    stab = check_stability(m, p, lam_min=lam_check[0], lam_max=lam_check[1])
+    modes = sorted({c.mode for c in curves})
+    if len(modes) == 1:
+        warnings.append(f"fitted to {modes[0]} data only: predictions in other deformation modes are not "
+                        "constrained by data; test them before use")
+    if not stab.stable:
+        warnings.append("not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); "
+                        "keep simulations inside the stable range")
+    if m.shear_modulus(p) <= 0:
+        warnings.append("initial shear modulus is not positive")
+    rng = {}
+    for c in curves:
+        lo, hi = rng.get(c.mode, [np.inf, -np.inf])
+        rng[c.mode] = [float(min(lo, c.stretch.min())), float(max(hi, c.stretch.max()))]
+    for mode, (lo, hi) in rng.items():
+        if hi < 1.5 and lo > 0.8:
+            warnings.append(f"{mode} data only reach stretch {hi:.3g}: large-strain behaviour is extrapolated")
+
+    alts = [{"cost": c, "params": m.as_dict(q)} for c, q in uniq[:5]]
+    return FitResult(
+        model=m.name,
+        params=m.as_dict(p),
+        errors=_errors(m, p, curves, error, floor),
+        stability=stab,
+        warnings=warnings,
+        modes_fitted=modes,
+        stretch_range=rng,
+        error_measure=error,
+        alternatives=alts,
+    )
+
+
+def fit_all(curves, models: Sequence[str] | None = None, **kw) -> List[FitResult]:
+    """Fit several models and rank them by total rms relative error."""
+    from .models import MODELS
+
+    models = list(models or MODELS)
+    res = [fit(curves, name, **kw) for name in models]
+    res.sort(key=lambda r: np.sqrt(np.mean([e.rms_rel**2 for e in r.errors])))
+    return res
