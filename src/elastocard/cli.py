@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from .fit import fit, fit_all
+from .fit import fit, fit_and_select
 from .io import load_csv
 
 
@@ -81,11 +81,23 @@ def main(argv=None):
 
     if args.cmd == "fit":
         curves = _curves(args)
-        res = fit_all(curves, error=args.error) if args.model == "all" else [fit(curves, args.model, error=args.error)]
+        if args.model != "all":
+            res = fit(curves, args.model, error=args.error)
+            print(json.dumps([res.to_dict()], indent=2) if args.json else res.summary())
+            return
+        sel = fit_and_select(curves, error=args.error)
         if args.json:
-            print(json.dumps([r.to_dict() for r in res], indent=2))
-        else:
-            print("\n\n".join(r.summary() for r in res))
+            print(json.dumps({"selection": sel.to_dict(), "fits": [r.to_dict() for r in sel.results]}, indent=2))
+            return
+        print("\n\n".join(r.summary() for r in sel.results))
+        print()
+        for m, why in sel.skipped.items():
+            print(f"skipped {m}: {why}")
+        for m, why in sel.excluded.items():
+            print(f"not recommended {m}: {why}")
+        print(f"\nrule: {sel.rule}")
+        print(f"RECOMMENDED: {sel.recommended}" if sel.recommended else
+              "RECOMMENDED: none - no fit meets the rule; get more data or more test modes")
 
 
 if __name__ == "__main__":  # pragma: no cover

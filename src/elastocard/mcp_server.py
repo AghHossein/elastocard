@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 from . import __version__
 from .export import FORMATS, SUPPORT, UnsupportedModel
 from .export import export_card as _export
-from .fit import TestCurve, fit
+from .fit import TestCurve, fit, fit_and_select
 from .models import MODELS, MODES, get_model
 from .stability import check_stability as _check
 
@@ -96,25 +96,17 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
             return {"error": "each curve needs 'stretch' or 'strain'"}
     if model != "auto":
         return fit(cs, model, error=error).to_dict()
-    results = []
-    for name in MODEL_NAMES:
-        try:
-            results.append(fit(cs, name, error=error))
-        except Exception:  # noqa: BLE001 - one failing model must not stop the ranking
-            continue
-
-    def score(r):
-        return float(sum(e.rms_rel**2 for e in r.errors) / len(r.errors)) ** 0.5
-
-    ill = lambda r: any("ill-conditioned" in w for w in r.warnings)  # noqa: E731
-    stable = [r for r in results if r.stability.stable and not ill(r)]
-    pool = stable or results
-    best = min(pool, key=score)
-    out = best.to_dict()
-    out["selection"] = ("best fit that is Drucker-stable in all modes for 0.1 <= stretch <= 10" if stable else
-                        "no fully stable fit found: best fit returned; keep to its stable ranges")
-    out["ranking"] = [{"model": r.model, "rms_error": score(r), "fully_stable": r.stability.stable}
-                      for r in sorted(results, key=score)]
+    sel = fit_and_select(cs, MODEL_NAMES, error=error)
+    if not sel.results:
+        return {"error": "no model could be fitted", "skipped": sel.skipped}
+    if sel.recommended:
+        out = next(r for r in sel.results if r.model == sel.recommended).to_dict()
+        out["selection"] = sel.rule
+    else:
+        out = sel.results[0].to_dict()
+        out["selection"] = ("NO model meets the rule (" + sel.rule + "); the lowest-error fit is returned for "
+                            "inspection only - do not use it as a card without more data")
+    out.update({k: v for k, v in sel.to_dict().items() if k in ("excluded", "skipped", "ranking", "recommended")})
     return out
 
 

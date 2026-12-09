@@ -38,7 +38,30 @@ from .stability import StabilityReport, check_stability
 
 ALPHA_MIN, ALPHA_MAX = 0.2, 30.0  # bounds on |alpha_i| of Ogden terms
 NU_MIN, NU_MAX = -0.4, 0.45  # bounds on the hyperfoam Poisson ratio
-MAX_MODULUS_RATIO = 100.0  # fits with max |mu_i| > ratio * mu0 are treated as ill-conditioned
+MAX_MODULUS_RATIO = 10.0  # fits with max |mu_i| > ratio * mu0 are treated as ill-conditioned
+MIN_ALPHA_GAP = 0.01  # Ogden/hyperfoam exponents closer than 1 % (relative) duplicate a term
+MAX_PARAM_FRACTION = 1.0 / 3.0  # at most one free parameter per three data points
+
+
+def ill_conditioning(model: Model, p) -> str | None:
+    """Reason why a fit is ill-conditioned (its terms cancel), or None."""
+    if model.linear:
+        return None
+    p = np.asarray(p, dtype=float)
+    lin, _ = _split(model)
+    mu0 = abs(model.shear_modulus(p))
+    if not mu0 > 0:
+        return "initial shear modulus is not positive"
+    ratio = float(np.max(np.abs(p[lin])) / mu0)
+    if ratio > MAX_MODULUS_RATIO:
+        return f"moduli cancel each other (max |modulus| = {ratio:.3g} x mu0)"
+    if model.kind in ("ogden", "hyperfoam"):
+        al = [p[model.params.index(f"alpha{i}")] for i in range(1, len(model.moduli) + 1)]
+        for i in range(len(al)):
+            for j in range(i + 1, len(al)):
+                if abs(al[i] - al[j]) <= MIN_ALPHA_GAP * max(abs(al[i]), abs(al[j])):
+                    return f"exponents alpha{i + 1} = {al[i]:.4g} and alpha{j + 1} = {al[j]:.4g} nearly coincide"
+    return None
 
 
 @dataclass
@@ -343,15 +366,9 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
         if not np.all(np.isfinite(r)):
             continue
         scored.append((float(r @ r), p))
-    # drop ill-conditioned fits (moduli that cancel each other: |mu_i| >> |mu0|)
+    # drop ill-conditioned fits (moduli that cancel each other, duplicate exponents)
     if not m.linear:
-        lin_idx, _ = _split(m)
-
-        def well_conditioned(p):
-            mu0 = abs(m.shear_modulus(p))
-            return mu0 > 0 and np.max(np.abs(p[lin_idx])) <= MAX_MODULUS_RATIO * mu0
-
-        good = [t for t in scored if well_conditioned(t[1])]
+        good = [t for t in scored if ill_conditioning(m, t[1]) is None]
         scored = good or scored
     if not scored:
         raise RuntimeError("no finite fit found")
@@ -386,13 +403,14 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
     if not stab.stable:
         warnings.append(f"not Drucker-stable everywhere on {lam_check[0]:g} <= lambda <= {lam_check[1]:g} "
                         "(see stability report); keep simulations inside the stable range")
-    if not m.linear:
-        lin_idx, _ = _split(m)
-        mu0 = abs(m.shear_modulus(p))
-        ratio = np.max(np.abs(p[lin_idx])) / mu0 if mu0 > 0 else np.inf
-        if ratio > MAX_MODULUS_RATIO:
-            warnings.append(f"ill-conditioned fit: moduli cancel each other (max |modulus| = {ratio:.3g} x mu0); "
-                            "prefer a model with fewer terms")
+    why = ill_conditioning(m, p)
+    if why:
+        warnings.append(f"ill-conditioned fit: {why}; prefer a model with fewer terms")
+    npts = sum(len(c.stress) for c in curves)
+    nfree = len(m.params) - len(fixed)
+    if nfree > npts * MAX_PARAM_FRACTION:
+        warnings.append(f"over-parameterised: {nfree} parameters for {npts} data points (rule: at most "
+                        f"{int(npts * MAX_PARAM_FRACTION)}, one per {int(round(1 / MAX_PARAM_FRACTION))} points)")
     if m.shear_modulus(p) <= 0:
         warnings.append("initial shear modulus is not positive")
     rng = {}
@@ -417,11 +435,77 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "re
     )
 
 
-def fit_all(curves, models: Sequence[str] | None = None, **kw) -> List[FitResult]:
-    """Fit several models and rank them by total rms relative error."""
+def mean_rms(r: FitResult) -> float:
+    """Score used for ranking: root mean square over curves of each curve's rms error."""
+    return float(np.sqrt(np.mean([e.rms_rel**2 for e in r.errors])))
+
+
+@dataclass
+class Selection:
+    """Outcome of the shared model-selection rule (CLI, library and MCP use the same one)."""
+
+    recommended: str | None
+    results: List[FitResult]  # all fitted, best error first
+    excluded: Dict[str, str]  # model -> reason it cannot be recommended
+    skipped: Dict[str, str]  # model -> reason it was not fitted
+    rule: str = ""
+
+    def to_dict(self) -> dict:
+        return {"recommended": self.recommended, "rule": self.rule, "excluded": self.excluded,
+                "skipped": self.skipped,
+                "ranking": [{"model": r.model, "rms_error": mean_rms(r), "fully_stable": r.stability.stable,
+                             "n_params": len(r.params), "eligible": r.model not in self.excluded}
+                            for r in self.results]}
+
+
+SELECTION_RULE = ("eligible: Drucker-stable in all modes for 0.1 <= stretch <= 10, not ill-conditioned, at most one "
+                  "parameter per 3 data points; recommended: the eligible model with the fewest parameters whose "
+                  "error is within 10 % (or 0.5 percentage points) of the best eligible error")
+
+
+def select_model(results: Sequence[FitResult], rel_tol: float = 0.10, abs_tol: float = 0.005) -> Selection:
+    """The shared rule (see SELECTION_RULE)."""
+    excluded = {}
+    for r in results:
+        if not r.stability.stable:
+            excluded[r.model] = "not Drucker-stable everywhere on 0.1 <= stretch <= 10"
+        elif any(w.startswith("ill-conditioned") for w in r.warnings):
+            excluded[r.model] = next(w for w in r.warnings if w.startswith("ill-conditioned"))
+        elif any(w.startswith("over-parameterised") for w in r.warnings):
+            excluded[r.model] = next(w for w in r.warnings if w.startswith("over-parameterised"))
+    pool = [r for r in results if r.model not in excluded]
+    rec = None
+    if pool:
+        best = min(mean_rms(r) for r in pool)
+        ok = [r for r in pool if mean_rms(r) <= max((1 + rel_tol) * best, best + abs_tol)]
+        rec = min(ok, key=lambda r: (len(r.params), mean_rms(r))).model
+    return Selection(rec, sorted(results, key=mean_rms), excluded, {}, SELECTION_RULE)
+
+
+def fit_and_select(curves, models: Sequence[str] | None = None, **kw) -> Selection:
+    """Fit several models (default: all incompressible ones), skip those with more parameters than the
+    data can determine, and apply :func:`select_model`."""
     from .models import MODELS
 
-    models = list(models or MODELS)
-    res = [fit(curves, name, **kw) for name in models]
-    res.sort(key=lambda r: np.sqrt(np.mean([e.rms_rel**2 for e in r.errors])))
-    return res
+    if isinstance(curves, TestCurve):
+        curves = [curves]
+    curves = list(curves)
+    npts = sum(len(c.stress) for c in curves)
+    res, skipped = [], {}
+    for name in list(models or MODELS):
+        n = len(get_model(name).params) - len(kw.get("fixed") or {})
+        if n > npts:
+            skipped[name] = f"{n} parameters for {npts} data points"
+            continue
+        try:
+            res.append(fit(curves, name, **kw))
+        except Exception as ex:  # noqa: BLE001 - one failing model must not stop the others
+            skipped[name] = f"fit failed: {ex}"
+    sel = select_model(res)
+    sel.skipped = skipped
+    return sel
+
+
+def fit_all(curves, models: Sequence[str] | None = None, **kw) -> List[FitResult]:
+    """Fit several models (skipping those with more parameters than points) and rank them by error."""
+    return fit_and_select(curves, models, **kw).results
