@@ -64,7 +64,7 @@ cards: {}                           # filled by `elastocard fit` / `export`: fit
 
 - Models: Neo-Hookean, Mooney-Rivlin 2, Yeoh, Ogden N=1-3, Arruda-Boyce, Gent (grade A also Mooney-Rivlin 5), all incompressible, Abaqus/CalculiX parameter convention. `elastocard.library.get_card(id, fmt)` converts to each code.
 - Error: rms and max of (model - data) / max|data| per curve; each curve weighs the same. This measure is used because the small-strain points of the measured curves are noisy.
-- `recommended`: among fits that are Drucker-stable over the data range and not ill-conditioned, a fit stable in all three modes for 0.1 <= stretch <= 10 is preferred when its error is within 25 % (or 1 point) of the best; then the model with the fewest parameters within 10 % (or 0.5 point).
+- `recommended`: only fits Drucker-stable in all three modes for 0.1 <= stretch <= 10 (and not ill-conditioned) qualify; among them the model with the fewest parameters within 10 % (or 0.5 point) of the best. Unstable fits stay as alternatives; their card headers print the stable ranges.
 - Each model block stores parameters, mu0, per-curve errors, Drucker stable ranges per mode, and warnings.
 - `ecoflex-00-10-clemente2024`: tension and compression fitted separately (`subsets`); the small-strain moduli differ by a factor of about 6, so there is no joint card.
 - `pu-foam-ppi10-ruf2023`: no card (compressible foam, needs a hyperfoam model: v0.2).

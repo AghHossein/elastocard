@@ -121,6 +121,12 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
         kw["prony"] = PronyResult(g=pr["g"], tau=pr["tau"], g_inf=pr["g_inf"], G0=pr.get("G0", 1.0),
                                   rms_rel=pr.get("rms_rel", 0.0), max_rel=pr.get("max_rel", 0.0))
         kw.setdefault("basis", pr.get("basis", "long_term"))
+    if "notes" not in kw and block["models"][model].get("drucker"):
+        from .export import stability_notes
+
+        kw["notes"] = stability_notes(block["models"][model]["drucker"])
+        if model != block.get("recommended"):
+            kw["notes"].insert(0, f"alternative card (recommended for this entry: {block.get('recommended')})")
     kw.setdefault("units", "MPa (stress), mm or any consistent length, s")
     kw.setdefault("name", entry_id.upper().replace("-", "_")[:40])
     return export_card(model, fmt, block["models"][model]["params"], **kw)

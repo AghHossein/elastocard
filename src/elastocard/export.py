@@ -46,6 +46,7 @@ class CardInput:
     K: Optional[float] = None
     prony: Optional[PronyResult] = None
     basis: str = "long_term"
+    notes: Optional[List[str]] = None  # extra header lines (e.g. Drucker stable ranges)
 
     @property
     def m(self):
@@ -70,15 +71,18 @@ def _as_long_term(ci: CardInput):
     if ci.prony is None or ci.basis == "long_term":
         return ci, []
     g = ci.prony.g_inf
-    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term")
+    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term", ci.notes)
     return lt, [f"fit was on an instantaneous basis; hyperelastic moduli converted to LONG-TERM (x g_inf = {g:.6g})"]
 
 
 REFS = {
-    "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875)", "manual-checked"),
+    "calculix": ("CalculiX CrunchiX User's Manual v2.21, sec. 7.73 *HYPERELASTIC, eqs. (866)-(875)",
+                 "run-checked (CalculiX 2.24 one-element tests, uniaxial / equibiaxial / pure shear in tension and "
+                 "compression, max relative stress error < 1e-3 at K = 1e6 mu0; elastocard.check)"),
     "abaqus": ("Abaqus Keywords Reference Guide: *HYPERELASTIC, *VISCOELASTIC; Abaqus Analysis User's Guide: "
                "'Hyperelastic behavior of rubberlike materials'. Keyword syntax and energy forms identical to "
-               "CalculiX (which follows Abaqus); Abaqus manual itself not accessible to the authors",
+               "CalculiX (which follows Abaqus; the CalculiX card is run-checked); Abaqus manual itself not accessible "
+               "to the authors",
                "unverified"),
     "ansys": ("Ansys Mechanical APDL Material Reference 2025 R2, sec. 4.6 Hyperelasticity (TB,HYPER: NEO, MOONEY, "
               "YEOH, OGDEN, BOYCE, GENT; TBDATA orders); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean eq. 4-165, "
@@ -113,7 +117,7 @@ def _header(ci: CardInput, fmt: str, cmt: str, notes: List[str]) -> str:
     if ci.prony is not None:
         lines.append(f"Prony series ({ci.prony.n} terms), hyperelastic curves taken as {ci.basis} response; "
                      f"g_inf = {ci.prony.g_inf:.6g}")
-    lines += notes
+    lines += list(ci.notes or []) + notes
     return "\n".join(f"{cmt} {l}" for l in lines) + "\n"
 
 
@@ -145,6 +149,11 @@ def _abaqus_like(ci: CardInput, fmt: str) -> str:
         notes.append(f"hyperelastic moduli written as INSTANTANEOUS moduli (long-term x {f:.6g}); "
                      "no LONG TERM parameter is used")
     D1 = 2.0 / ci.bulk
+    # higher-order compressibility terms: Abaqus accepts D_i = 0 (term absent); CalculiX rejects D_i < 1e-30,
+    # so it gets D_i = 1e6 D1 (term (J-1)^(2i) / D_i negligible)
+    Dh = 0.0 if fmt == "abaqus" else 1e6 * D1
+    if fmt == "calculix" and (ci.model in ("mooney_rivlin3", "mooney_rivlin5", "yeoh", "ogden2", "ogden3")):
+        notes.append("higher-order D_i (i >= 2) = 1e6 * D1: CalculiX rejects D_i = 0; their terms are negligible")
     n = ci.model
     if n == "neo_hookean":
         kw, vals = "*HYPERELASTIC, NEO HOOKE", [p["C10"], D1]
@@ -152,16 +161,16 @@ def _abaqus_like(ci: CardInput, fmt: str) -> str:
         kw, vals = "*HYPERELASTIC, MOONEY-RIVLIN", [p["C10"], p["C01"], D1]
     elif n in ("mooney_rivlin3", "mooney_rivlin5"):
         kw = "*HYPERELASTIC, POLYNOMIAL, N=2"
-        vals = [p["C10"], p["C01"], p.get("C20", 0.0), p["C11"], p.get("C02", 0.0), D1, 0.0]
+        vals = [p["C10"], p["C01"], p.get("C20", 0.0), p["C11"], p.get("C02", 0.0), D1, Dh]
     elif n == "yeoh":
-        kw, vals = "*HYPERELASTIC, YEOH", [p["C10"], p["C20"], p["C30"], D1, 0.0, 0.0]
+        kw, vals = "*HYPERELASTIC, YEOH", [p["C10"], p["C20"], p["C30"], D1, Dh, Dh]
     elif n.startswith("ogden"):
         N = len(ci.m.moduli)
         kw = f"*HYPERELASTIC, OGDEN, N={N}"
         vals = []
         for i in range(1, N + 1):
             vals += [p[f"mu{i}"], p[f"alpha{i}"]]
-        vals += [D1] + [0.0] * (N - 1)
+        vals += [D1] + [Dh] * (N - 1)
     elif n == "arruda_boyce":
         kw, vals = "*HYPERELASTIC, ARRUDA-BOYCE", [p["mu"], p["lambda_m"], D1]
     else:
@@ -400,6 +409,17 @@ SUPPORT = {
 }
 
 
+def stability_notes(modes: Dict) -> List[str]:
+    """Header lines with the Drucker-stable stretch range per mode (0.1 <= lambda <= 10 checked)."""
+    if all(v.get("fully_stable") for v in modes.values()):
+        return ["Drucker stability: stable in uniaxial, equibiaxial and pure shear for 0.1 <= stretch <= 10"]
+    out = ["Drucker stability: NOT stable everywhere on 0.1 <= stretch <= 10; keep the deformation inside:"]
+    for k, v in modes.items():
+        lo, hi = v["stable_range"]
+        out.append(f"  {k}: {lo:.4g} <= stretch <= {hi:.4g}")
+    return out
+
+
 def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = None, **kw) -> str:
     """Export a material card.
 
@@ -415,6 +435,8 @@ def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = Non
         model = get_model(fit_or_model).name
     else:
         model, params = fit_or_model.model, fit_or_model.params
+        if "notes" not in kw:
+            kw["notes"] = stability_notes(fit_or_model.stability.to_dict()["modes"])
     if model not in SUPPORT[fmt]:
         raise UnsupportedModel(f"{get_model(model).label} cannot be exported to {fmt} in v0.1; supported: "
                                f"{sorted(SUPPORT[fmt])}")

@@ -282,7 +282,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
-      recommended: ogden2
+      recommended: ogden1
     compression:
       curves:
       - Ecoflex 00-10 uniaxial compression (average of 5)

@@ -6,11 +6,10 @@ Policy (v0.1):
 * incompressible entries: fit the candidate models jointly to all test curves of
   the entry, error normalized by each curve's maximum stress (``error="absolute"``:
   robust to the noisy small-strain points of the measured curves);
-  ``recommended``: among fits Drucker-stable over the data range, those stable in
-  all three modes over 0.1 <= lambda <= 10 are preferred if their error is within
-  25 % (or 1 percentage point) of the best; then the model with fewer parameters
-  within 10 % (or 0.5 point) of the best of that group; ill-conditioned fits
-  (cancelling moduli) are never recommended;
+  ``recommended``: only fits Drucker-stable in all three modes over
+  0.1 <= lambda <= 10 (and not ill-conditioned) qualify; among them the model with
+  the fewest parameters within 10 % (or 0.5 point) of the best qualifying error.
+  Other fits stay in ``models`` as alternatives with their stable ranges;
 * entries listed in SEPARATE: tension and compression are fitted separately
   (``subsets``), with the small-strain modulus mismatch reported; no joint card;
 * compressible entries (foams): no card, status "v0.2";
@@ -78,8 +77,9 @@ def fit_set(curves, models):
             scores[m] = (mean_rms(res), res.stability.stable)
     rec = None
     if scores:
-        best = min(v[0] for v in scores.values())
-        pool = [m for m, (e, st) in scores.items() if st and e <= max(1.25 * best, best + 0.01)] or list(scores)
+        pool = [m for m, (e, st) in scores.items() if st]  # only fully Drucker-stable fits are recommended
+        if not pool:
+            return out, None
         best_pool = min(scores[m][0] for m in pool)
         ok = [m for m in pool if scores[m][0] <= max(1.10 * best_pool, best_pool + 0.005)]
         rec = min(ok, key=lambda m: (NPARAM[m], scores[m][0]))

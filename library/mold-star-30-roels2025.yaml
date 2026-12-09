@@ -79,7 +79,7 @@ cards:
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
   status: fitted
-  recommended: yeoh
+  recommended: ogden1
   models:
     neo_hookean:
       params:
