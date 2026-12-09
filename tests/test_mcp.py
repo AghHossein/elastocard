@@ -13,7 +13,8 @@ pytest.importorskip("yaml")
 
 def test_search_and_get_card():
     hits = S.search_materials("ecoflex 00-30")
-    assert [h["id"] for h in hits] == ["ecoflex-00-30-roels2025"]
+    ids = [h["id"] for h in hits]
+    assert "ecoflex-00-30-roels2025" in ids and all(i.startswith("ecoflex-00-30") for i in ids)
     out = S.get_card("ecoflex-00-30-roels2025", "abaqus")
     assert "*HYPERELASTIC" in out["card"] and out["attribution"] and out["licence"] == "CC-BY-4.0"
     foam = S.get_card("pu-foam-ppi10-ruf2023", "abaqus")

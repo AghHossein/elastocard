@@ -8,9 +8,9 @@ area) is read back at every increment and compared with the fitted model.
 Supported solvers: CalculiX (``ccx``). FEBio: see ``run_febio`` (needs a
 ``febio4`` executable on PATH).
 
-The card is exported with a large bulk modulus (``K = k_ratio * mu0``, default
-1e6): the solver models are compressible, so the comparison with the
-incompressible fit carries an O(mu0/K) difference.
+The card is exported with a large bulk modulus (``K = max(k_ratio * mu0, 1e5 * max|P|)``
+over the test paths, k_ratio default 1e6): the solver models are compressible, so the
+comparison with the incompressible fit carries an O(stress/K) difference.
 """
 from __future__ import annotations
 
@@ -156,7 +156,17 @@ def check_card(model: str, params: Dict[str, float], solver: str = "calculix", m
     path, relative to the largest stress on the path)."""
     m = get_model(model)
     p = [params[k] for k in m.params]
-    K = None if m.compressible else k_ratio * m.shear_modulus(p)
+    K = None
+    if not m.compressible:
+        # the residual compressibility error scales as (stress / K): K also follows the largest stress
+        # on the test paths, so stiff extrapolations (e.g. equibiaxial with a strongly negative alpha) are
+        # checked as tightly as the small-strain range
+        smax = 0.0
+        for mode in modes:
+            lo, hi = (ranges or DEFAULT_RANGE)[mode]
+            P = nominal_stress(m, p, mode, np.linspace(lo, hi, 50))
+            smax = max(smax, float(np.nanmax(np.abs(P))))
+        K = max(k_ratio * m.shear_modulus(p), 1e5 * smax)
     if solver != "calculix":
         raise ValueError("only solver='calculix' is runnable in v0.1 (FEBio: no executable available)")
     body = export_card(model, "calculix", params, name="CHECK", K=K)

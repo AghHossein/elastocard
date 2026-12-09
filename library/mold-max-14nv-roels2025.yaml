@@ -133,6 +133,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'poor fit: rms error 27 % on uniaxial (Mold Max 14NV uniaxial tension (mean of 2)) - wrong model, mixed
+        units, or a sign / strain-definition mistake in the data?'
     mooney_rivlin2:
       params:
         C10: 0.22409222
@@ -165,6 +167,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     yeoh:
       params:
         C10: 0.066785973
@@ -197,6 +200,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     ogden1:
       params:
         mu1: 0.14946843
@@ -296,6 +300,7 @@ cards:
         stable range
       - 'ill-conditioned fit: moduli cancel each other (max |modulus| = 6.94e+03 x mu0); prefer a model with fewer
         terms'
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:
         mu: 0.10554351
@@ -356,5 +361,17 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.137527, 0.00986392, 0.00590221, 0.005338, 0.0053292]
+    tau: [0.178244, 16.9663, 202.996, 3262.15, 3318.46]
+    g_inf: 0.836039
+    G0: 1.0
+    rms_rel: 0.007659
+    max_rel: 0.02556
+    basis: instantaneous
+    source_curve: Mold Max 14NV stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

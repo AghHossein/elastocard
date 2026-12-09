@@ -124,6 +124,7 @@ cards:
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
           - initial shear modulus is not positive
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         yeoh:
           params:
             C10: 0.0069732057
@@ -151,6 +152,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden1:
           params:
             mu1: 0.0099235438
@@ -203,6 +205,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden3:
           params:
             mu1: 0.01061501
@@ -233,6 +236,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         arruda_boyce:
           params:
             mu: 0.033893874
@@ -283,6 +287,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
       recommended: ogden1
     compression:
       curves:
@@ -362,6 +367,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden1:
           params:
             mu1: 0.020994362
@@ -414,36 +420,41 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden3:
           params:
-            mu1: 0.91694659
-            alpha1: -29.99999
-            mu2: -0.91694375
-            alpha2: -30.0
-            mu3: 0.021413112
-            alpha3: 2.5945609
-          mu0: 0.021416
+            mu1: -1.7153335e-07
+            alpha1: -30.0
+            mu2: 0.0060909354
+            alpha2: 0.2
+            mu3: 0.015433424
+            alpha3: 4.2093018
+          mu0: 0.0215242
           errors:
           - curve: uniaxial (Ecoflex 00-10 uniaxial compression (average of 5))
             n: 12
-            rms_rel: 0.003063
-            max_rel: 0.007796
-            r2: 0.999893
+            rms_rel: 0.003572
+            max_rel: 0.007937
+            r2: 0.999854
           drucker:
             uniaxial:
-              stable_range: [0.6918, 2.014]
+              stable_range: [0.6699, 2.061]
               fully_stable: false
             equibiaxial:
-              stable_range: [0.7047, 1.202]
+              stable_range: [0.6966, 1.222]
               fully_stable: false
             pure_shear:
-              stable_range: [0.6934, 1.442]
+              stable_range: [0.673, 1.486]
               fully_stable: false
           warnings:
+          - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 1.28e-05
+            (vs 9.84e-06) was chosen
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          - 'over-parameterised: 6 parameters for 12 data points (rule: at most 4, one per 3 points)'
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         arruda_boyce:
           params:
             mu: 0.020388802
@@ -494,6 +505,7 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
       recommended: neo_hookean
   notes:
   - 'small-strain modulus (|strain| <= 5 %): tension 0.01024 MPa, compression 0.06357 MPa, ratio 6.21'

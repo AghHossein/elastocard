@@ -358,6 +358,8 @@ def test_every_stored_library_model_round_trips_in_every_format():
             # LS-DYNA: 10-character fields keep 6-9 digits (was 4-5: up to 580 % error on cancelling Ogden fits);
             # where even that is not enough, the card must say so
             tol = 1e-4 if fmt == "lsdyna" else 1e-5 if m.startswith("hyperfoam") else 1e-7
+            if fmt == "ansys" and m.startswith("hyperfoam") and params["nu"] == 0.0:
+                tol = 1e-4  # beta = 0 is written as 1e-6 (Ansys divides by beta)
             if fmt == "lsdyna" and "PRECISION WARNING" in card:
                 continue
             np.testing.assert_allclose(got[ok], ref[ok], rtol=tol, atol=tol * np.max(np.abs(ref[ok])),

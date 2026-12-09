@@ -290,6 +290,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:
         mu: 1.640966
@@ -350,3 +351,14 @@ cards:
         them before use'
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.0276261, 0.0381168, 0.0396526, 0.0368019, 0.0393196, 0.063862]
+    tau: [0.775299, 4.65247, 27.7017, 159.075, 913.499, 7059.75]
+    g_inf: 0.754621
+    G0: 1.0
+    rms_rel: 0.0001643
+    max_rel: 0.0003221
+    basis: instantaneous
+    source_curve: Filaflex 60A stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

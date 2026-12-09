@@ -170,6 +170,7 @@ cards:
       - no candidate is Drucker-stable over the stretch range of the data
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     yeoh:
       params:
         C10: 0.16923738
@@ -371,3 +372,4 @@ cards:
       warnings:
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10

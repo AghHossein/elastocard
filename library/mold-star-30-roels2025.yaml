@@ -131,6 +131,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'poor fit: rms error 27 % on uniaxial (Mold Star 30 uniaxial tension (mean of 5)) - wrong model, mixed units,
+        or a sign / strain-definition mistake in the data?'
     mooney_rivlin2:
       params:
         C10: 0.4138091
@@ -163,6 +165,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     yeoh:
       params:
         C10: 0.1223851
@@ -195,6 +198,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     ogden1:
       params:
         mu1: 0.28448565
@@ -292,6 +296,8 @@ cards:
         them before use'
       - 'ill-conditioned fit: moduli cancel each other (max |modulus| = 2.43e+04 x mu0); prefer a model with fewer
         terms'
+      not_recommended: 'ill-conditioned fit: moduli cancel each other (max |modulus| = 2.43e+04 x mu0); prefer a
+        model with fewer terms'
     arruda_boyce:
       params:
         mu: 0.21537919
@@ -352,5 +358,17 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.144732, 0.00644458, 0.00439552, 0.0086721]
+    tau: [0.183102, 34.6958, 1023.42, 10849.1]
+    g_inf: 0.835756
+    G0: 1.0
+    rms_rel: 0.008247
+    max_rel: 0.0266
+    basis: instantaneous
+    source_curve: Mold Star 30 stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

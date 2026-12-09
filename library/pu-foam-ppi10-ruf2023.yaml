@@ -169,6 +169,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). Lateral-strain or volumetric
     data would fix it'

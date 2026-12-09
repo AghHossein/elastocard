@@ -51,4 +51,225 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden3
+  models:
+    neo_hookean:
+      params:
+        C10: 0.18535185
+      mu0: 0.370704
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.06956
+        max_rel: 0.1301
+        r2: 0.949244
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 0.26731544
+        C01: -0.2529236
+      mu0: 0.0287837
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.02124
+        max_rel: 0.04276
+        r2: 0.995266
+      drucker:
+        uniaxial:
+          stable_range: [0.9727, 1.028]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.9863, 1.014]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.9772, 1.023]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    yeoh:
+      params:
+        C10: 0.11593356
+        C20: 0.005671512
+        C30: -0.00010875908
+      mu0: 0.231867
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.003645
+        max_rel: 0.007028
+        r2: 0.999861
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 5.445]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4285, 3.864]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1862, 5.37]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden1:
+      params:
+        mu1: 0.21797329
+        alpha1: 2.6789545
+      mu0: 0.217973
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.006091
+        max_rel: 0.01203
+        r2: 0.999611
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.37340916
+        alpha1: -6.3940574
+        mu2: -0.01129141
+        alpha2: 4.6946296
+      mu0: 0.362118
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.002357
+        max_rel: 0.004952
+        r2: 0.999942
+      drucker:
+        uniaxial:
+          stable_range: [0.5321, 6.501]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3926, 1.371]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.4786, 2.089]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden3:
+      params:
+        mu1: 1.2049673
+        alpha1: -1.3645849
+        mu2: -1.4175956
+        alpha2: 0.20125299
+        mu3: 0.51913206
+        alpha3: 2.0657916
+      mu0: 0.306504
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.0003842
+        max_rel: 0.0009476
+        r2: 0.999998
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    arruda_boyce:
+      params:
+        mu: 0.27496922
+        lambda_m: 3.3158008
+      mu0: 0.291395
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.02363
+        max_rel: 0.04506
+        r2: 0.994141
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 0.28749114
+        Jm: 41.330156
+      mu0: 0.287491
+      errors:
+      - curve: uniaxial (Dragon Skin 30 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.02209
+        max_rel: 0.04233
+        r2: 0.99488
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 6.622]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.389, 4.699]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1521, 6.577]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

@@ -74,4 +74,112 @@ caveats:
 - Crosshead strain includes machine compliance (small for this soft foam).
 - 'Compressible material: incompressible hyperelastic fits are not meaningful.'
 - Intermediate-rate tests (1e-2 to 10 1/s) exist in the same dataset and are not yet included.
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: 'fitted (compressible: hyperfoam)'
+  recommended: hyperfoam2
+  models:
+    hyperfoam1:
+      params:
+        mu1: 0.057419548
+        alpha1: 0.92050466
+        nu: 0.0
+      mu0: 0.0574195
+      errors:
+      - curve: uniaxial (Vinyl-nitrile foam VN600 compression, loading (mean of 3 runs, 1 specimen))
+        n: 34
+        rms_rel: 0.0208
+        max_rel: 0.03538
+        r2: 0.99363
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        volumetric:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    hyperfoam2:
+      params:
+        mu1: 0.034786307
+        alpha1: 0.20000001
+        mu2: 0.18159114
+        alpha2: 29.999598
+        nu: 0.0
+      mu0: 0.216377
+      errors:
+      - curve: uniaxial (Vinyl-nitrile foam VN600 compression, loading (mean of 3 runs, 1 specimen))
+        n: 34
+        rms_rel: 0.003159
+        max_rel: 0.009386
+        r2: 0.999853
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        volumetric:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    hyperfoam3:
+      params:
+        mu1: 0.0041861062
+        alpha1: -0.64807486
+        mu2: 0.027519917
+        alpha2: 0.20024709
+        mu3: 0.19449696
+        alpha3: 28.508185
+        nu: 0.0
+      mu0: 0.226203
+      errors:
+      - curve: uniaxial (Vinyl-nitrile foam VN600 compression, loading (mean of 3 runs, 1 specimen))
+        n: 34
+        rms_rel: 0.0004254
+        max_rel: 0.001714
+        r2: 0.999997
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        volumetric:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'data from one deformation mode cannot fix the Poisson ratio: nu = 0 was assumed (typical of open-cell foams);
+        give lateral-strain or a second mode, or fix nu yourself'
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+  notes:
+  - 'one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). Lateral-strain or volumetric
+    data would fix it'
+  - loading curve only; hysteresis (unloading) and Mullins-type softening are not modelled

@@ -54,4 +54,222 @@ caveats:
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
 - Filler content unit (wt % or vol %) is not stated in the dataset record; treat the number as a label until the
   paper is published. Filled elastomers show Mullins softening; this is first-loading data.
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden1
+  models:
+    neo_hookean:
+      params:
+        C10: 0.057406698
+      mu0: 0.114813
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.04509
+        max_rel: 0.08201
+        r2: 0.979178
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 0.044320019
+        C01: 0.038467152
+      mu0: 0.165574
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.01868
+        max_rel: 0.04811
+        r2: 0.996424
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    yeoh:
+      params:
+        C10: 0.0682224
+        C20: -0.00098754298
+        C30: 2.0585662e-05
+      mu0: 0.136445
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.008021
+        max_rel: 0.0267
+        r2: 0.999341
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden1:
+      params:
+        mu1: 0.1444306
+        alpha1: 1.645347
+      mu0: 0.144431
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.01093
+        max_rel: 0.03432
+        r2: 0.998776
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.21779764
+        alpha1: -4.8196943
+        mu2: -0.0041882421
+        alpha2: 4.4995817
+      mu0: 0.213609
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.02377
+        max_rel: 0.06094
+        r2: 0.994214
+      drucker:
+        uniaxial:
+          stable_range: [0.4285, 4.753]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4592, 1.528]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.4178, 2.393]
+          fully_stable: false
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000565 (vs
+        3.13e-05) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden3:
+      params:
+        mu1: 0.10597186
+        alpha1: -6.2278252
+        mu2: 0.09451229
+        alpha2: -0.2
+        mu3: -0.0038584616
+        alpha3: 4.8468068
+      mu0: 0.196626
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.02178
+        max_rel: 0.05626
+        r2: 0.995143
+      drucker:
+        uniaxial:
+          stable_range: [0.2793, 4.581]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.4677, 1.892]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.415, 2.41]
+          fully_stable: false
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000474 (vs
+        8.93e-06) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    arruda_boyce:
+      params:
+        mu: 0.11481314
+        lambda_m: 999.99852
+      mu0: 0.114813
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.04509
+        max_rel: 0.08201
+        r2: 0.979178
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 0.11481248
+        Jm: 999998.11
+      mu0: 0.114812
+      errors:
+      - curve: uniaxial (Ecoflex 00-30 + carbonyl iron (content 70) uniaxial tension (mean of 3))
+        n: 34
+        rms_rel: 0.04509
+        max_rel: 0.08201
+        r2: 0.979176
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

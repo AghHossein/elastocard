@@ -51,4 +51,231 @@ caveats:
   computed true stress the same way; filled MREs may deviate slightly).
 - 'Uniaxial tension only: check multi-mode stability of any fit.'
 - Details of specimen geometry, rate and cure are in a paper under review (not yet available).
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden1
+  models:
+    neo_hookean:
+      params:
+        C10: 0.15202224
+      mu0: 0.304044
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.07117
+        max_rel: 0.1203
+        r2: 0.948677
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    mooney_rivlin2:
+      params:
+        C10: 0.21294139
+        C01: -0.22860768
+      mu0: -0.0313326
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.02
+        max_rel: 0.04387
+        r2: 0.995946
+      drucker:
+        uniaxial:
+          stable_range: [.nan, .nan]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [.nan, .nan]
+          fully_stable: false
+        pure_shear:
+          stable_range: [.nan, .nan]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      - initial shear modulus is not positive
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    yeoh:
+      params:
+        C10: 0.088607316
+        C20: 0.0034387941
+        C30: -4.7971602e-05
+      mu0: 0.177215
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.005192
+        max_rel: 0.0118
+        r2: 0.999727
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 6.281]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.399, 4.457]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1607, 6.223]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden1:
+      params:
+        mu1: 0.16930982
+        alpha1: 2.6051622
+      mu0: 0.16931
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.009783
+        max_rel: 0.02067
+        r2: 0.99903
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.28505645
+        alpha1: -6.3445594
+        mu2: -0.012722548
+        alpha2: 4.3431752
+      mu0: 0.272334
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.002439
+        max_rel: 0.005613
+        r2: 0.99994
+      drucker:
+        uniaxial:
+          stable_range: [0.5598, 7.87]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3565, 1.337]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.4943, 2.023]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden3:
+      params:
+        mu1: 0.2583896
+        alpha1: -6.0894762
+        mu2: 0.0001462196
+        alpha2: -15.823401
+        mu3: -0.00045967922
+        alpha3: 6.9253902
+      mu0: 0.258076
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.001303
+        max_rel: 0.003651
+        r2: 0.999983
+      drucker:
+        uniaxial:
+          stable_range: [0.3784, 10.0]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.1, 1.626]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.4009, 2.495]
+          fully_stable: false
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 1.7e-06 (vs
+        8.51e-07) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    arruda_boyce:
+      params:
+        mu: 0.2322495
+        lambda_m: 4.2170535
+      mu0: 0.240526
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.03019
+        max_rel: 0.05171
+        r2: 0.990765
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 0.23672231
+        Jm: 69.080369
+      mu0: 0.236722
+      errors:
+      - curve: uniaxial (Mold Star 15 uniaxial tension (mean of 5))
+        n: 34
+        rms_rel: 0.02847
+        max_rel: 0.04932
+        r2: 0.99179
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 8.472]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3436, 5.998]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1189, 8.414]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

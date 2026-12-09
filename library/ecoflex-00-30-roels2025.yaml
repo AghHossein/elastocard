@@ -164,6 +164,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     yeoh:
       params:
         C10: 0.028328488
@@ -256,41 +257,42 @@ cards:
         them before use'
     ogden3:
       params:
-        mu1: 0.050045925
-        alpha1: 0.75475308
-        mu2: -4.438216
-        alpha2: 5.2811232
-        mu3: 4.4429936
-        alpha3: 5.2805358
-      mu0: 0.0548235
+        mu1: 0.040563514
+        alpha1: -0.2
+        mu2: 0.012867638
+        alpha2: 3.7052911
+        mu3: -1.2278814e-05
+        alpha3: 7.4106173
+      mu0: 0.0534189
       errors:
       - curve: uniaxial (Ecoflex 00-30 uniaxial tension (mean of 3))
         n: 34
-        rms_rel: 0.01071
-        max_rel: 0.02994
-        r2: 0.998732
+        rms_rel: 0.009541
+        max_rel: 0.03003
+        r2: 0.998994
       - curve: uniaxial (Ecoflex 00-30 uniaxial compression (mean of 5))
         n: 19
-        rms_rel: 0.01179
-        max_rel: 0.02952
-        r2: 0.998422
+        rms_rel: 0.01452
+        max_rel: 0.03023
+        r2: 0.997607
       drucker:
         uniaxial:
-          stable_range: [0.1, 6.266]
+          stable_range: [0.1, 6.531]
           fully_stable: false
         equibiaxial:
-          stable_range: [0.3999, 6.266]
+          stable_range: [0.3917, 6.531]
           fully_stable: false
         pure_shear:
-          stable_range: [0.1596, 6.266]
+          stable_range: [0.1531, 6.531]
           fully_stable: false
       warnings:
-      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000254 (vs
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000302 (vs
         0.000175) was chosen
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:
         mu: 0.054039398
@@ -351,5 +353,17 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.157773, 0.00961086, 0.00629782]
+    tau: [0.193201, 18.8597, 182.283]
+    g_inf: 0.826318
+    G0: 1.0
+    rms_rel: 0.008505
+    max_rel: 0.02703
+    basis: instantaneous
+    source_curve: Ecoflex 00-30 stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

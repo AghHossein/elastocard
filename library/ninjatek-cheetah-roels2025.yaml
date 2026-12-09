@@ -168,6 +168,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     yeoh:
       params:
         C10: 3.3361255
@@ -200,6 +201,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     ogden1:
       params:
         mu1: 6.6739092
@@ -262,6 +264,7 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     ogden3:
       params:
         mu1: -1.7437445
@@ -293,12 +296,11 @@ cards:
           stable_range: [0.1, 10.0]
           fully_stable: true
       warnings:
-      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.00579 (vs
-        0.00576) was chosen
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:
         mu: 6.6393773
@@ -359,5 +361,17 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.0298992, 0.040793, 0.0407868, 0.0421531, 0.0480382, 0.0854267]
+    tau: [1.60344, 7.22477, 30.5325, 137.634, 657.66, 5531.04]
+    g_inf: 0.712903
+    G0: 1.0
+    rms_rel: 0.0003199
+    max_rel: 0.0012
+    basis: instantaneous
+    source_curve: Cheetah stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)

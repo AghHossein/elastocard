@@ -95,4 +95,280 @@ caveats:
 - One lab, one batch, one rate (see paper). Cure schedule and post-cure change the stiffness.
 - 'Only one deformation mode (uniaxial, tension + compression): multi-mode behaviour is not constrained; fits should
   be checked for Drucker stability.'
-cards: {}
+cards:
+  fitted_with: elastocard 0.1.0.dev0
+  date: '2026-12-09'
+  error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
+  convention: Abaqus/CalculiX (export converts per code)
+  stress_unit: MPa
+  status: fitted
+  recommended: ogden2
+  models:
+    neo_hookean:
+      params:
+        C10: 0.042263301
+      mu0: 0.0845266
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.231
+        max_rel: 0.546
+        r2: 0.462079
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.09123
+        max_rel: 0.1867
+        r2: 0.909866
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - 'poor fit: rms error 23 % on uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4)) - wrong model, mixed
+        units, or a sign / strain-definition mistake in the data?'
+    mooney_rivlin2:
+      params:
+        C10: 0.082743495
+        C01: -0.037559633
+      mu0: 0.0903677
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.09383
+        max_rel: 0.1787
+        r2: 0.911274
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.04045
+        max_rel: 0.08094
+        r2: 0.982281
+      drucker:
+        uniaxial:
+          stable_range: [0.6607, 1.483]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.8222, 1.23]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.7047, 1.419]
+          fully_stable: false
+      warnings:
+      - no candidate is Drucker-stable over the stretch range of the data
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    yeoh:
+      params:
+        C10: 0.0353927
+        C20: 0.0011694951
+        C30: -5.3730309e-06
+      mu0: 0.0707854
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.01716
+        max_rel: 0.03069
+        r2: 0.997034
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.007156
+        max_rel: 0.01191
+        r2: 0.999445
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.3119, 7.278]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    ogden1:
+      params:
+        mu1: 0.072400664
+        alpha1: 2.6678948
+      mu0: 0.0724007
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.03936
+        max_rel: 0.06681
+        r2: 0.984387
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.00976
+        max_rel: 0.01493
+        r2: 0.998968
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden2:
+      params:
+        mu1: 0.033094989
+        alpha1: -0.34991057
+        mu2: 0.035925291
+        alpha2: 3.1841297
+      mu0: 0.0690203
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.01508
+        max_rel: 0.03489
+        r2: 0.997709
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.008351
+        max_rel: 0.01902
+        r2: 0.999245
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    ogden3:
+      params:
+        mu1: 0.046196455
+        alpha1: -0.2
+        mu2: 0.021495317
+        alpha2: 3.6702495
+        mu3: -5.0729726e-06
+        alpha3: 7.9602359
+      mu0: 0.0676867
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.004676
+        max_rel: 0.0129
+        r2: 0.99978
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.009698
+        max_rel: 0.02398
+        r2: 0.998981
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 6.998]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3784, 6.998]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1429, 6.998]
+          fully_stable: false
+      warnings:
+      - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 0.000116 (vs
+        2.79e-05) was chosen
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+    arruda_boyce:
+      params:
+        mu: 0.070333506
+        lambda_m: 3.5569012
+      mu0: 0.0739397
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.06927
+        max_rel: 0.167
+        r2: 0.951646
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.01836
+        max_rel: 0.04226
+        r2: 0.99635
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        equibiaxial:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+        pure_shear:
+          stable_range: [0.1, 10.0]
+          fully_stable: true
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+    gent:
+      params:
+        mu: 0.074662814
+        Jm: 50.409095
+      mu0: 0.0746628
+      errors:
+      - curve: uniaxial (Ecoflex 00-50 uniaxial tension (mean of 4))
+        n: 34
+        rms_rel: 0.07168
+        max_rel: 0.164
+        r2: 0.948227
+      - curve: uniaxial (Ecoflex 00-50 uniaxial compression (mean of 3))
+        n: 19
+        rms_rel: 0.02341
+        max_rel: 0.05299
+        r2: 0.994068
+      drucker:
+        uniaxial:
+          stable_range: [0.1, 7.278]
+          fully_stable: false
+        equibiaxial:
+          stable_range: [0.3707, 5.164]
+          fully_stable: false
+        pure_shear:
+          stable_range: [0.1384, 7.228]
+          fully_stable: false
+      warnings:
+      - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
+        them before use'
+      - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
+        stable range
+      not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+  notes:
+  - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
+  prony:
+    g: [0.0347852, 0.0248198, 0.016498, 0.0130093, 0.00997984, 0.00592771, 0.0129804]
+    tau: [0.10839, 0.870455, 4.45807, 19.2335, 90.7025, 645.186, 7879.58]
+    g_inf: 0.882
+    G0: 1.0
+    rms_rel: 0.0006295
+    max_rel: 0.002429
+    basis: instantaneous
+    source_curve: Ecoflex 00-50 stress relaxation, compression held at 25.0 %
+    note: fitted on 0-10850 s only; the hyperelastic fit is from the loading ramp and is treated as the instantaneous
+      response (approximation)
