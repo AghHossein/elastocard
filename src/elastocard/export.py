@@ -71,7 +71,11 @@ REFS = {
                "CalculiX (which follows Abaqus); Abaqus manual itself not accessible to the authors",
                "unverified"),
     "ansys": ("Ansys Mechanical APDL Material Reference 2025 R2, sec. 4.6 Hyperelasticity (TB,HYPER: NEO, MOONEY, "
-              "YEOH, OGDEN, BOYCE, GENT; TBDATA orders); Theory Reference sec. 4.6.3", "manual-checked"),
+              "YEOH, OGDEN, BOYCE, GENT; TBDATA orders); Theory Reference 2025 R2 sec. 4.6.3 (Neo-Hookean eq. 4-165, "
+              "K = 2/d eq. 4-166, Ogden W = sum mu_i/alpha_i (...) eq. 4-170, Gent read from the equation "
+              "images). Note: Theory Reference eq. 4-152 (Arruda-Boyce) prints 19/(7050 lambda_L^6) where Abaqus, "
+              "CalculiX and COMSOL use 19/7000; elastocard uses 19/7000 (unresolved, likely a typo in the manual; stress effect < 0.2 % for lambda_L >= 2, stretch <= 4)",
+              "manual-checked"),
     "comsol": ("COMSOL Multiphysics 6.3 Structural Mechanics Module User's Guide: 'Hyperelastic Materials' (theory) "
                "and 'Hyperelastic Material' (solid mechanics node); Ogden normalization from the COMSOL blog "
                "'Fitting Measured Data to Different Hyperelastic Material Models'", "manual-checked"),
