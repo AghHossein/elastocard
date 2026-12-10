@@ -138,8 +138,8 @@ def _client_address(scope) -> str:
 class LimitMiddleware:
     """ASGI middleware: body size limit and rate limit on the MCP and REST endpoints."""
 
-    def __init__(self, app, limiter: RateLimiter | None = None, paths=("/mcp", "/api/")):
-        self.app, self.limiter, self.paths = app, limiter or RateLimiter(), tuple(paths)
+    def __init__(self, app, limiter: RateLimiter | None = None, paths=("/mcp", "/api/"), stats=None):
+        self.app, self.limiter, self.paths, self.stats = app, limiter or RateLimiter(), tuple(paths), stats
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or not scope["path"].startswith(self.paths):
@@ -150,15 +150,25 @@ class LimitMiddleware:
         if scope["method"] in ("POST", "GET") and not self.limiter.allow(_client_address(scope)):
             return await _plain(send, 429, "rate limit: too many requests per minute, retry shortly",
                                 [(b"retry-after", b"30")])
-        seen = 0
+        seen, chunks = 0, []
+        watch = self.stats is not None and scope["method"] == "POST" and scope["path"].startswith("/mcp")
 
         async def limited_receive():
             nonlocal seen
             msg = await receive()
             if msg["type"] == "http.request":
-                seen += len(msg.get("body", b""))
+                body = msg.get("body", b"")
+                seen += len(body)
                 if seen > MAX_BODY:
                     raise ValueError("request body too large")
+                if watch:
+                    chunks.append(body)
+                    if not msg.get("more_body"):
+                        from .usage import client_name_from_body
+
+                        name = client_name_from_body(b"".join(chunks))
+                        if name is not None:  # only the MCP initialize message carries it
+                            self.stats.count_client(name)
             return msg
 
         return await self.app(scope, limited_receive, send)
@@ -190,14 +200,25 @@ Source and documentation: https://github.com/AghHossein/elastocard
 """
 
 
-def build_app():
-    """Starlette app: /mcp (MCP over streamable HTTP), / (plain-text info), /healthz."""
+def build_app(stats=None):
+    """Starlette app: /mcp (MCP over streamable HTTP), /api/v1/<tool> (plain JSON), / (info), /healthz,
+    /stats (anonymous aggregate counters, see elastocard.usage; file: $ELASTOCARD_STATS_FILE)."""
+    import atexit
+
     from starlette.requests import Request
-    from starlette.responses import PlainTextResponse
+    from starlette.responses import JSONResponse, PlainTextResponse
 
     from .mcp_server import build_server
+    from .usage import UsageStats
 
-    srv = build_server(hosted=True)
+    if stats is None:
+        stats = UsageStats(os.environ.get("ELASTOCARD_STATS_FILE"))
+        atexit.register(stats.flush)
+    srv = build_server(hosted=True, wrap=stats.wrap)
+
+    @srv.custom_route("/stats", methods=["GET"])
+    async def usage(request: Request):
+        return JSONResponse(stats.snapshot(), headers={"access-control-allow-origin": "*"})
 
     @srv.custom_route("/", methods=["GET"])
     async def landing(request: Request):
@@ -211,15 +232,15 @@ def build_app():
     async def healthz(request: Request):
         return PlainTextResponse("ok")
 
-    _rest_routes(srv)
+    _rest_routes(srv, stats)
 
     # stateless + JSON responses: no server-side sessions to keep alive on a small host
     app = srv.streamable_http_app(stateless_http=True, json_response=True, host="0.0.0.0",
                                   max_request_body_size=MAX_BODY)
-    return LimitMiddleware(app)
+    return LimitMiddleware(app, stats=stats)
 
 
-def _rest_routes(srv):
+def _rest_routes(srv, stats=None):
     """The same tools as plain JSON over HTTP (/api/v1/<tool>), for clients without MCP (docs/agents/openapi.yaml)."""
     import anyio.to_thread
     from starlette.requests import Request
@@ -233,6 +254,8 @@ def _rest_routes(srv):
 
     def make(name, fn):
         safe = M.friendly(fn)
+        if stats is not None:
+            safe = stats.wrap(name, safe)
 
         async def handler(request: Request):
             if request.method == "GET":
@@ -244,6 +267,8 @@ def _rest_routes(srv):
                     return JSONResponse({"error": "body must be a JSON object of the tool arguments"}, 400)
                 if not isinstance(args, dict):
                     return JSONResponse({"error": "body must be a JSON object of the tool arguments"}, 400)
+            if stats is not None:
+                stats.count_client("http-api")
             try:
                 out = await anyio.to_thread.run_sync(lambda: safe(**args))
             except TypeError as ex:  # unknown or missing arguments

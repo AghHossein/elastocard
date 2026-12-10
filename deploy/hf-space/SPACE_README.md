@@ -26,5 +26,7 @@ Locally there are no limits: `pip install "elastocard[mcp]"`, then run `elastoca
 **Privacy.** This server counts, per day: calls per tool, errors per tool, and the client name the MCP client
 sends when it connects (e.g. "claude-ai"). It stores no IP addresses, no request contents and no results.
 The counts are public at `/stats`. The pip package sends nothing anywhere.
+The counts are kept in `/data/elastocard-usage.json` (`ELASTOCARD_STATS_FILE`); without persistent storage
+on the Space they restart from zero when the Space restarts.
 
 Source, documentation and licences: https://github.com/AghHossein/elastocard

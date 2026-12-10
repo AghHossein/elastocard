@@ -213,17 +213,20 @@ _hosted_fit_curves.__doc__ = fit_curves.__doc__ + (
 _hosted_fit_curves.__name__ = "fit_curves"
 
 
-def build_server(hosted: bool = False):
-    """The MCP server with all tools. ``hosted``: fit_curves runs with the limits of elastocard.hosted."""
+def build_server(hosted: bool = False, wrap=None):
+    """The MCP server with all tools. ``hosted``: fit_curves runs with the limits of elastocard.hosted.
+    ``wrap(name, fn)``: optional wrapper per tool (the hosted server's usage counters)."""
     try:
         from mcp.server.mcpserver import MCPServer as Server  # mcp >= 2
     except ImportError:  # pragma: no cover - mcp 1.x
         from mcp.server.fastmcp import FastMCP as Server
     srv = Server(name="elastocard", instructions=INSTRUCTIONS)
     for f in TOOLS:
+        name = f.__name__
         if hosted and f is fit_curves:
             f = _hosted_fit_curves
-        srv.tool()(friendly(f))
+        f = friendly(f)
+        srv.tool()(wrap(name, f) if wrap else f)
     return srv
 
 

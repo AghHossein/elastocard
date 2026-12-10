@@ -53,6 +53,12 @@ elastocard fit uniaxial:examples/data/dragon_skin_30_tension.csv uniaxial:exampl
 
 With `-m all`, every model is fitted and compared on error and stability, and the recommended one is marked. Errors are relative to each curve's maximum stress (`--error relative` gives pointwise errors).
 
+## Remote MCP server (no install)
+
+`elastocard-mcp --http` serves the same tools over streamable HTTP at `/mcp`, and as plain JSON at `/api/v1/<tool>`, so an agent can connect by URL. `deploy/hf-space/` builds it as a Docker container (for example a free Hugging Face Space). The hosted server has limits that keep it light: 6 curves of 200 points and 10 s per fit, and 30 requests per minute per client. Installed locally, there are no limits.
+
+**Privacy.** The hosted server keeps anonymous, aggregate counters only: per day, the number of calls and errors per tool, and the client name that an MCP client sends when it connects (for example "claude-ai"). It stores no IP addresses, no request contents and no results. The counts are public at `/stats`. The rate limiter holds a salted hash of the caller's address in memory for one minute and never writes it anywhere. **The pip package has no telemetry**: installed locally, elastocard sends nothing and records nothing.
+
 ## Why another fitting tool?
 - **Stability is checked, not assumed.** A Mooney-Rivlin or Ogden fit that looks good on uniaxial data can turn unstable in biaxial or shear loading, and your FE run then fails or gives nonsense far from the test data. elastocard checks the Drucker condition over a wide stretch range in all three modes. When the best fit is unstable, it reports this and prefers a stable fit.
 - **Cards are tested, not just written.** Parameter conventions differ between codes, for example the factor 2 in Neo-Hookean or the scaling of Ogden μ. Every exporter has a round-trip test that recomputes the stress from the card with the target code's own energy formula, and the CalculiX cards are run in CalculiX itself.

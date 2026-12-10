@@ -10,6 +10,7 @@
 - library: 30 entries (Roels, Bernat, Clemente silicones; carbonyl-iron MREs; NIST vinyl nitrile foam), all carded; inconsistent tension/compression sets get separate subset cards; library ships inside the package
 - CLI and MCP: one-line user errors / `{"error": ...}` results instead of tracebacks; `elastocard check --subset`
 - `elastocard check`: bulk modulus also scales with the largest stress on the test paths
+- hosted server: `elastocard-mcp --http` (streamable HTTP at /mcp, JSON at /api/v1), limits and rate limit, Docker files for a Hugging Face Space; anonymous aggregate counters at /stats (calls and errors per tool and day, MCP client names; no IPs, no inputs). The pip package has no telemetry
 
 ## 0.1.0 (unreleased)
 - fit: Neo-Hookean, Mooney-Rivlin 2/3/5, Yeoh, Ogden N=1-3, Arruda-Boyce (5-term), Gent; linear least squares or variable projection with multi-start; per-curve errors; warnings for single-mode fits and ill-conditioned (cancelling) Ogden terms

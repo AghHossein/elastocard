@@ -98,3 +98,39 @@ def test_rest_api(client):
     assert r.status_code == 400 and r.json()["parameter_names"] == ["mu1", "alpha1"]
     assert client.post("/api/v1/fit_curves", content=b"[1, 2]").status_code == 400
     assert client.post("/api/v1/fit_curves", json={"nope": 1}).status_code == 400
+
+
+def test_usage_counters(tmp_path):
+    from elastocard.usage import UsageStats, clean_client_name
+
+    stats = UsageStats(tmp_path / "usage.json", flush_every=0.0)
+    with TestClient(hosted.build_app(stats=stats)) as c:
+        init = {**INIT, "clientInfo": {"name": "pytest-agent<script>", "version": "1"}}
+        rpc(c, "initialize", init)
+        rpc(c, "tools/call", {"name": "search_materials", "arguments": {"query": "treloar"}}, id=2)
+        rpc(c, "tools/call", {"name": "get_card", "arguments": {"material_id": "nope", "format": "abaqus"}}, id=3)
+        c.get("/api/v1/search_materials", params={"query": "secret-material-name"})
+        s = c.get("/stats").json()
+    assert s["calls_total"] == 3 and s["errors_total"] == 1
+    assert s["calls_by_tool"] == {"search_materials": 2, "get_card": 1}
+    (day,) = s["days"].values()
+    assert day["clients"] == {"pytest-agentscript": 1, "http-api": 1}
+    text = (tmp_path / "usage.json").read_text(encoding="utf-8")
+    for leak in ("treloar", "secret-material-name", "nope", "127.0.0.1", "testclient"):
+        assert leak not in text  # no inputs and no addresses are stored
+    assert UsageStats(tmp_path / "usage.json").snapshot()["calls_total"] == 3  # persisted
+    assert clean_client_name("") == "unknown" and len(clean_client_name("x" * 500)) == 48
+
+
+def test_no_telemetry_in_package(tmp_path, monkeypatch):
+    """The stdio server and the library functions count nothing and write nothing."""
+    import sys
+
+    from elastocard import mcp_server as M
+
+    monkeypatch.chdir(tmp_path)
+    sys.modules.pop("elastocard.usage", None)
+    M.build_server()
+    M.search_materials("ecoflex")
+    assert "elastocard.usage" not in sys.modules
+    assert list(tmp_path.iterdir()) == []
