@@ -64,7 +64,31 @@ def _main(argv=None):
     c.add_argument("--model")
     c.add_argument("--params")
     c.add_argument("--json", action="store_true")
+    ls = sub.add_parser("list", help="list the material library (ids for export/check --entry)")
+    ls.add_argument("query", nargs="*", help="words that must all match, e.g. ecoflex 00-30")
+    ls.add_argument("--class", dest="material_class", help="e.g. silicone, TPU, foam, hydrogel")
+    ls.add_argument("--grade", help="minimum data grade: A, B or C")
+    ls.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "list":
+        from .library import search
+
+        hits = search(" ".join(args.query), material_class=args.material_class, min_grade=args.grade)
+        if args.json:
+            print(json.dumps(hits, indent=2))
+            return
+        if not hits:
+            raise ValueError("no library entry matches; run 'elastocard list' without arguments to see all")
+        w = max(len(h["id"]) for h in hits)
+        print(f"{'id':{w}s}  grade  class                 recommended card")
+        for h in hits:
+            sub = h.get("recommended_per_subset")
+            rec = h["recommended_model"] or (", ".join(f"{k}: {v or 'none'}" for k, v in sub.items()) if sub else "none")
+            print(f"{h['id']:{w}s}  {h['grade']:5s}  {h['material_class'][:20]:20s}  {rec}")
+        print(f"\n{len(hits)} entries. Card: elastocard export abaqus --entry ID (formats: abaqus, ansys, comsol, "
+              "lsdyna, calculix, febio)")
+        return
 
     if args.cmd == "export":
         kw = {k: v for k, v in (("K", args.K), ("units", args.units), ("density", args.density)) if v is not None}

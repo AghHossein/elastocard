@@ -94,3 +94,17 @@ def test_example_script_uses_the_shared_rule(capsys, monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["csv_to_abaqus_ansys.py"])
     runpy.run_path(str(ROOT / "examples" / "csv_to_abaqus_ansys.py"), run_name="__main__")
     assert f"Recommended: {rec}" in capsys.readouterr().out
+
+
+def test_list_command(capsys):
+    """Re-check N14: `elastocard list` shows the library ids."""
+    pytest.importorskip("yaml")
+    main(["list"])
+    out = capsys.readouterr().out
+    assert "natural-rubber-treloar-1944" in out and "30 entries" in out
+    main(["list", "ecoflex", "00-10"])
+    out = capsys.readouterr().out
+    assert "tension: none" in out and "compression:" in out
+    main(["list", "--class", "foam", "--json"])
+    assert all(h["material_class"] == "foam" for h in json.loads(capsys.readouterr().out))
+    _err(capsys, ["list", "no-such-material-xyz"])

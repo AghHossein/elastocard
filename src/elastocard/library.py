@@ -74,6 +74,7 @@ def summary(entry: dict) -> Dict:
         "compressible": entry.get("compressible", False),
         "licence": entry["source"]["licence"]["spdx"],
         "recommended_model": cards.get("recommended"),
+        "recommended_per_subset": {k: v.get("recommended") for k, v in (cards.get("subsets") or {}).items()} or None,
         "card_status": cards.get("status", "fitted" if cards.get("models") else "not fitted"),
         "description": entry.get("description", ""),
     }
