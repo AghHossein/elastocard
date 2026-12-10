@@ -45,19 +45,27 @@ def test_noise_three_modes(noise, seed):
     assert max(e.rms_rel for e in r.errors) < 2 * noise + 0.01  # fits the signal, not much worse than the noise
 
 
-KNOWN_MU0 = pytest.mark.xfail(strict=True, reason=(
-    "known limitation, reported: on uniaxial-only data to stretch 6 with 2 % noise the shared rule picks "
-    "Arruda-Boyce (rms 1.28 %, within 0.5 point of Yeoh's 0.89 %) whose mu0 is 20 % low; the error measure "
-    "(relative to the curve maximum) gives the small-strain points little weight"))
-
-
-@pytest.mark.parametrize("modes", [pytest.param(("uniaxial",), marks=KNOWN_MU0), ("equibiaxial",), ("pure_shear",),
-                                   ("uniaxial", "pure_shear")])
+@pytest.mark.parametrize("modes", [("equibiaxial",), ("pure_shear",), ("uniaxial", "pure_shear")])
 def test_missing_modes(modes):
     sel = fit_and_select(curves(modes, noise=0.02), FAST)
     r = check_selection(sel, mu0_tol=0.15)
     single = any("data only: predictions in other deformation modes" in w for w in r.warnings)
     assert single == (len(modes) == 1)
+
+
+def test_small_strain_check_uniaxial_only():
+    """Uniaxial-only noisy data to stretch 6: without the small-strain check, Arruda-Boyce (mu0 20 % low)
+    was recommended. With points near stretch 1 the check excludes it; with too few it says so."""
+    rng = np.random.default_rng(0)
+    lam = np.r_[np.linspace(1.02, 1.3, 8), np.linspace(1.4, 6.0, 15)]
+    P = nominal_stress(TRUE[0], TRUE[1], "uniaxial", lam) * (1 + 0.02 * rng.standard_normal(lam.size))
+    sel = fit_and_select([TestCurve("uniaxial", lam, P)], FAST)
+    check_selection(sel, mu0_tol=0.15)
+    assert sel.mu0_data == pytest.approx(MU0, rel=0.1)
+    assert any(why.startswith("small-strain mismatch") for why in sel.excluded.values())
+    sparse = fit_and_select(curves(("uniaxial",), noise=0.02), FAST)  # 1 point with stretch <= 1.3
+    assert sparse.mu0_data is None
+    assert any(w.startswith("small-strain stiffness not checked") for w in sparse.warnings)
 
 
 @pytest.mark.parametrize("n", [3, 4, 6])

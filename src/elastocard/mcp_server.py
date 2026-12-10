@@ -7,6 +7,7 @@ testable without an MCP client; ``main()`` registers them with the MCP SDK
 """
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, List, Optional
 
 from . import __version__
@@ -87,6 +88,10 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
     or "relative" (pointwise). Returns params (Abaqus convention), per-curve errors, Drucker stable ranges and
     warnings. Then call export_card(model, params, format).
     """
+    return _fit_curves_impl(curves, model, error)
+
+
+def _fit_curves_impl(curves, model="auto", error="absolute", candidates=None) -> Dict[str, Any]:
     cs = []
     for c in curves:
         extra = {k: c[k] for k in ("stress_measure", "stress_unit") if k in c}
@@ -98,7 +103,7 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
             return {"error": "each curve needs 'stretch' or 'strain'"}
     if model != "auto":
         return fit(cs, model, error=error).to_dict()
-    sel = fit_and_select(cs, MODEL_NAMES, error=error)
+    sel = fit_and_select(cs, candidates or MODEL_NAMES, error=error)
     if not sel.results:
         return {"error": "no model could be fitted", "skipped": sel.skipped}
     if sel.recommended:
@@ -108,7 +113,9 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
         out = sel.results[0].to_dict()
         out["selection"] = ("NO model meets the rule (" + sel.rule + "); the lowest-error fit is returned for "
                             "inspection only - do not use it as a card without more data")
-    out.update({k: v for k, v in sel.to_dict().items() if k in ("excluded", "skipped", "ranking", "recommended")})
+    out.update({k: v for k, v in sel.to_dict().items()
+                if k in ("excluded", "skipped", "ranking", "recommended", "mu0_data")})
+    out["warnings"] = list(out.get("warnings", [])) + sel.warnings
     return out
 
 
@@ -194,19 +201,46 @@ def friendly(f):
     return wrapper
 
 
-def build_server():
+def _hosted_fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "absolute") -> Dict[str, Any]:
+    from .hosted import run_fit_limited
+
+    return run_fit_limited(curves, model=model, error=error)
+
+
+_hosted_fit_curves.__doc__ = fit_curves.__doc__ + (
+    "    On the hosted server: at most 6 curves of 200 points and 10 s per fit; 'auto' tries neo_hookean, "
+    "mooney_rivlin2, yeoh, ogden1-3 and arruda_boyce.")
+_hosted_fit_curves.__name__ = "fit_curves"
+
+
+def build_server(hosted: bool = False):
+    """The MCP server with all tools. ``hosted``: fit_curves runs with the limits of elastocard.hosted."""
     try:
         from mcp.server.mcpserver import MCPServer as Server  # mcp >= 2
     except ImportError:  # pragma: no cover - mcp 1.x
         from mcp.server.fastmcp import FastMCP as Server
     srv = Server(name="elastocard", instructions=INSTRUCTIONS)
     for f in TOOLS:
+        if hosted and f is fit_curves:
+            f = _hosted_fit_curves
         srv.tool()(friendly(f))
     return srv
 
 
-def main():  # pragma: no cover
-    build_server().run("stdio")
+def main(argv=None):  # pragma: no cover
+    import argparse
+
+    ap = argparse.ArgumentParser(prog="elastocard-mcp", description="elastocard MCP server (stdio by default)")
+    ap.add_argument("--http", action="store_true", help="serve streamable HTTP at /mcp (hosted mode, with limits)")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 7860)))
+    a = ap.parse_args(argv)
+    if a.http:
+        from .hosted import serve
+
+        serve(a.host, a.port)
+    else:
+        build_server().run("stdio")
 
 
 if __name__ == "__main__":  # pragma: no cover

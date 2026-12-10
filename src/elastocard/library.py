@@ -130,7 +130,9 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
 
         kw["notes"] = stability_notes(block["models"][model]["drucker"])
         if model != block.get("recommended"):
-            kw["notes"].insert(0, f"alternative card (recommended for this entry: {block.get('recommended')})")
+            why = block["models"][model].get("not_recommended")
+            kw["notes"].insert(0, f"alternative card (recommended for this entry: {block.get('recommended')})"
+                               + (f"; not recommended because: {why}" if why else ""))
         from .export import warning_notes
 
         kw["notes"] += warning_notes(block["models"][model].get("warnings"))

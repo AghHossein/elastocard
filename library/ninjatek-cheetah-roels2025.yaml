@@ -161,12 +161,13 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
-  status: fitted
-  recommended: neo_hookean
+  status: 'fitted; no model meets the selection rule (each model says why under not_recommended): no recommended
+    card'
+  recommended: null
   models:
     neo_hookean:
       params:
@@ -196,6 +197,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 6.813 vs 9.156 from the data near stretch 1
+        (-26 %, limit 15 %)'
     mooney_rivlin2:
       params:
         C10: 3.5197526
@@ -291,6 +294,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 6.674 vs 9.156 from the data near stretch 1
+        (-27 %, limit 15 %)'
     ogden2:
       params:
         mu1: -0.58287266
@@ -390,6 +395,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 6.692 vs 9.156 from the data near stretch 1
+        (-27 %, limit 15 %)'
     gent:
       params:
         mu: 6.6909029

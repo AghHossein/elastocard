@@ -116,7 +116,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -151,6 +151,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.1047 vs 0.02969 from the data near stretch
+            1 (+253 %, limit 15 %)'
         mooney_rivlin2:
           params:
             C10: 0.078615807
@@ -232,6 +234,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.02287 vs 0.02969 from the data near stretch
+            1 (-23 %, limit 15 %)'
         ogden2:
           params:
             mu1: 0.040690834
@@ -318,6 +322,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.07022 vs 0.02969 from the data near stretch
+            1 (+137 %, limit 15 %)'
         gent:
           params:
             mu: 0.069156624
@@ -345,7 +351,9 @@ cards:
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
-      recommended: ogden1
+      recommended: null
+      status: 'fitted; no model meets the selection rule (each model says why under not_recommended): no recommended
+        card'
     compression:
       curves:
       - Ecoflex 00-45 uniaxial compression (average of 5)

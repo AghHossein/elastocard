@@ -116,7 +116,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -151,6 +151,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.1417 vs 0.02617 from the data near stretch
+            1 (+441 %, limit 15 %)'
         mooney_rivlin2:
           params:
             C10: 0.095805216
@@ -321,6 +323,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.1014 vs 0.02617 from the data near stretch
+            1 (+288 %, limit 15 %)'
         gent:
           params:
             mu: 0.099176933
@@ -348,7 +352,9 @@ cards:
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
-      recommended: arruda_boyce
+      recommended: null
+      status: 'fitted; no model meets the selection rule (each model says why under not_recommended): no recommended
+        card'
     compression:
       curves:
       - Dragon Skin 10 uniaxial compression (average of 5)

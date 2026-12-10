@@ -115,7 +115,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -150,6 +150,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.04728 vs 0.006524 from the data near
+            stretch 1 (+625 %, limit 15 %)'
         mooney_rivlin2:
           params:
             C10: 0.0330843
@@ -231,6 +233,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.009924 vs 0.006524 from the data near
+            stretch 1 (+52 %, limit 15 %)'
         ogden2:
           params:
             mu1: -1.9459568e-07
@@ -315,6 +319,8 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          not_recommended: 'small-strain mismatch: initial shear modulus 0.03404 vs 0.006524 from the data near
+            stretch 1 (+422 %, limit 15 %)'
         gent:
           params:
             mu: 0.033300746
@@ -342,7 +348,9 @@ cards:
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
-      recommended: ogden1
+      recommended: null
+      status: 'fitted; no model meets the selection rule (each model says why under not_recommended): no recommended
+        card'
     compression:
       curves:
       - Ecoflex 00-10 uniaxial compression (average of 5)
@@ -563,4 +571,5 @@ cards:
       recommended: neo_hookean
   notes:
   - 'small-strain modulus (|strain| <= 5 %): tension 0.01024 MPa, compression 0.06357 MPa, ratio 6.21'
-  - tension strain likely inflated (crosshead-based); tension and compression give inconsistent moduli
+  - tension strain likely inflated (crosshead-based); tension and compression give inconsistent small-strain moduli
+    (compression 3-9x tension), so no joint card

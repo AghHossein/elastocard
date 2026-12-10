@@ -19,8 +19,12 @@ def test_entries_load_and_have_cards():
             assert c["recommended"] is None or c["recommended"].startswith("hyperfoam")
         elif c.get("subsets"):
             assert c["recommended"] is None
+            for sub in c["subsets"].values():
+                assert sub["recommended"] in sub["models"] or (
+                    sub["recommended"] is None and "no model meets the selection rule" in sub["status"])
         else:
-            assert c["recommended"] in c["models"]
+            assert c["recommended"] in c["models"] or (
+                c["recommended"] is None and "no model meets the selection rule" in c["status"])
 
 
 def test_search():

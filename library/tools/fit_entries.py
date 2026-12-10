@@ -47,6 +47,7 @@ SEPARATE = {f"{g}-clemente2024": _CLEMENTE for g in
             ("ecoflex-00-10", "ecoflex-00-20", "ecoflex-00-30", "ecoflex-00-45", "ecoflex-00-50",
              "dragon-skin-10", "dragon-skin-20")}
 ERROR = "absolute"
+NO_REC = "fitted; no model meets the selection rule (each model says why under not_recommended): no recommended card"
 NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A + FOAM}
 
 
@@ -75,6 +76,8 @@ def fit_set(curves, models):
         out[res.model] = model_block(res)
         if res.model in sel.excluded:
             out[res.model]["not_recommended"] = sel.excluded[res.model]
+    if sel.warnings and sel.recommended:
+        out[sel.recommended].setdefault("warnings", []).extend(sel.warnings)
     return {m: out[m] for m in models if m in out}, sel.recommended
 
 
@@ -117,6 +120,8 @@ def cards_for(entry):
             cs = [c for c in curves if key in c.label.lower()]
             ms, rec = fit_set(cs, models)
             subsets[name] = {"curves": [c.label for c in cs], "models": ms, "recommended": rec}
+            if rec is None:
+                subsets[name]["status"] = NO_REC
             Es[name] = small_strain_modulus(cs[0])
         ratio = Es["compression"] / Es["tension"]
         notes.append(f"small-strain modulus (|strain| <= 5 %): tension {Es['tension']:.4g} MPa, compression "
@@ -126,7 +131,7 @@ def cards_for(entry):
                      recommended=None, models={}, subsets=subsets, notes=notes)
         return cards
     ms, rec = fit_set(curves, models)
-    cards.update(status="fitted", recommended=rec, models=ms)
+    cards.update(status="fitted" if rec else NO_REC, recommended=rec, models=ms)
     if entry["grade"] != "A":
         cards["notes"] = ["uniaxial data only: stability in equibiaxial / pure shear is reported but not "
                           "constrained by data"]

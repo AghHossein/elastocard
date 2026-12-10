@@ -158,6 +158,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.304 vs 0.1884 from the data near stretch
+        1 (+61 %, limit 15 %)'
     mooney_rivlin2:
       params:
         C10: 0.21294139
@@ -325,6 +327,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.2405 vs 0.1884 from the data near stretch
+        1 (+28 %, limit 15 %)'
     gent:
       params:
         mu: 0.23672231

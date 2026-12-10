@@ -126,6 +126,8 @@ def _main(argv=None):
             print(f"skipped {m}: {why}")
         for m, why in sel.excluded.items():
             print(f"not recommended {m}: {why}")
+        for w in sel.warnings:
+            print(f"WARNING: {w}")
         print(f"\nrule: {sel.rule}")
         print(f"RECOMMENDED: {sel.recommended}" if sel.recommended else
               "RECOMMENDED: none - no fit meets the rule; get more data or more test modes")

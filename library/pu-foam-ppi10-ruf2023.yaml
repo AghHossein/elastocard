@@ -139,6 +139,7 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - small-strain stiffness not checked (compressible models)
     hyperfoam3:
       params:
         mu1: 0.0020613214

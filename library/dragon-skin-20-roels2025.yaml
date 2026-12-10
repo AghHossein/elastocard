@@ -208,6 +208,8 @@ cards:
         them before use'
       - 'poor fit: rms error 26 % on uniaxial (Dragon Skin 20 uniaxial tension (mean of 4)) - wrong model, mixed
         units, or a sign / strain-definition mistake in the data?'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.23 vs 0.1829 from the data near stretch 1
+        (+26 %, limit 15 %)'
     mooney_rivlin2:
       params:
         C10: 0.25962103

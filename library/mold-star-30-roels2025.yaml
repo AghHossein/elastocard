@@ -208,6 +208,8 @@ cards:
         them before use'
       - 'poor fit: rms error 27 % on uniaxial (Mold Star 30 uniaxial tension (mean of 5)) - wrong model, mixed units,
         or a sign / strain-definition mistake in the data?'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.3341 vs 0.2878 from the data near stretch
+        1 (+16 %, limit 15 %)'
     mooney_rivlin2:
       params:
         C10: 0.4138091

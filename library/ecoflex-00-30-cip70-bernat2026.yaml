@@ -83,7 +83,7 @@ cards:
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
   status: fitted
-  recommended: ogden1
+  recommended: neo_hookean
   models:
     neo_hookean:
       params:
@@ -132,6 +132,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.1656 vs 0.1182 from the data near stretch
+        1 (+40 %, limit 15 %)'
     yeoh:
       params:
         C10: 0.0682224
@@ -157,6 +159,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.1364 vs 0.1182 from the data near stretch
+        1 (+15 %, limit 15 %)'
     ogden1:
       params:
         mu1: 0.1444306
@@ -181,6 +185,8 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      not_recommended: 'small-strain mismatch: initial shear modulus 0.1444 vs 0.1182 from the data near stretch
+        1 (+22 %, limit 15 %)'
     ogden2:
       params:
         mu1: 0.21779764

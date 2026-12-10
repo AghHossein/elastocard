@@ -533,23 +533,65 @@ class Selection:
     excluded: Dict[str, str]  # model -> reason it cannot be recommended
     skipped: Dict[str, str]  # model -> reason it was not fitted
     rule: str = ""
+    mu0_data: float | None = None  # small-strain shear modulus estimated from the data (None: not checked)
+    warnings: List[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {"recommended": self.recommended, "rule": self.rule, "excluded": self.excluded,
-                "skipped": self.skipped,
+                "skipped": self.skipped, "mu0_data": self.mu0_data, "warnings": self.warnings,
                 "ranking": [{"model": r.model, "rms_error": mean_rms(r), "fully_stable": r.stability.stable,
                              "n_params": len(r.params), "eligible": r.model not in self.excluded}
                             for r in self.results]}
 
 
+SMALL_STRAIN_WINDOW = (0.8, 1.3)
+SMALL_STRAIN_MIN_POINTS = 4
+SMALL_STRAIN_TOL = 0.15
+
 SELECTION_RULE = ("eligible: Drucker-stable in all modes for 0.1 <= stretch <= 10, not ill-conditioned, at most one "
-                  "parameter per 3 data points; recommended: the eligible model with the fewest parameters whose "
-                  "error is within 10 % (or 0.5 percentage points) of the best eligible error")
+                  "parameter per 3 data points, initial shear modulus within 15 % of the data's small-strain "
+                  "modulus (Neo-Hookean fit to the points with 0.8 <= stretch <= 1.3, checked when there are at "
+                  "least 4); recommended: the eligible model with the fewest parameters whose error is within "
+                  "10 % (or 0.5 percentage points) of the best eligible error")
 
 
-def select_model(results: Sequence[FitResult], rel_tol: float = 0.10, abs_tol: float = 0.005) -> Selection:
-    """The shared rule (see SELECTION_RULE)."""
-    excluded = {}
+def small_strain_mu0(curves) -> tuple:
+    """Small-strain shear modulus of the data: least-squares Neo-Hookean fit (mu = 2 C10) to all points with
+    0.8 <= stretch <= 1.3, all curves together. Returns (mu0, number of points); mu0 is None when fewer than
+    SMALL_STRAIN_MIN_POINTS points lie in the window. Incompressible kinematics."""
+    if isinstance(curves, TestCurve):
+        curves = [curves]
+    g, P = [], []
+    lo, hi = SMALL_STRAIN_WINDOW
+    for c in curves:
+        k = (c.stretch >= lo) & (c.stretch <= hi) & (c.stretch != 1.0)
+        if k.any():
+            g.append(nominal_stress("neo_hookean", [0.5], c.mode, c.stretch[k]))  # mu = 1
+            P.append(c.stress[k])
+    n = int(sum(len(x) for x in g))
+    if n < SMALL_STRAIN_MIN_POINTS:
+        return None, n
+    g, P = np.concatenate(g), np.concatenate(P)
+    return float(np.dot(g, P) / np.dot(g, g)), n
+
+
+def select_model(results: Sequence[FitResult], rel_tol: float = 0.10, abs_tol: float = 0.005,
+                 curves=None) -> Selection:
+    """The shared rule (see SELECTION_RULE). ``curves``: the fitted data, for the small-strain stiffness
+    check (skipped, with a warning, without them, with too few points near stretch 1, or for compressible
+    models)."""
+    excluded, sel_warn, mu_d = {}, [], None
+    compressible = any(get_model(r.model).compressible for r in results)
+    if curves is not None and not compressible:
+        mu_d, n = small_strain_mu0(curves)
+        if mu_d is None:
+            sel_warn.append(f"small-strain stiffness not checked: {n} data point(s) with "
+                            f"{SMALL_STRAIN_WINDOW[0]:g} <= stretch <= {SMALL_STRAIN_WINDOW[1]:g} "
+                            f"(need {SMALL_STRAIN_MIN_POINTS})")
+    elif compressible:
+        sel_warn.append("small-strain stiffness not checked (compressible models)")
+    else:
+        sel_warn.append("small-strain stiffness not checked (no data given to the selection)")
     for r in results:
         if not r.stability.stable:
             excluded[r.model] = "not Drucker-stable everywhere on 0.1 <= stretch <= 10"
@@ -557,13 +599,17 @@ def select_model(results: Sequence[FitResult], rel_tol: float = 0.10, abs_tol: f
             excluded[r.model] = next(w for w in r.warnings if w.startswith("ill-conditioned"))
         elif any(w.startswith("over-parameterised") for w in r.warnings):
             excluded[r.model] = next(w for w in r.warnings if w.startswith("over-parameterised"))
+        elif mu_d is not None and mu_d > 0 and abs(r.shear_modulus / mu_d - 1) > SMALL_STRAIN_TOL:
+            excluded[r.model] = (f"small-strain mismatch: initial shear modulus {r.shear_modulus:.4g} vs "
+                                 f"{mu_d:.4g} from the data near stretch 1 ({100 * (r.shear_modulus / mu_d - 1):+.0f} %, "
+                                 f"limit {100 * SMALL_STRAIN_TOL:.0f} %)")
     pool = [r for r in results if r.model not in excluded]
     rec = None
     if pool:
         best = min(mean_rms(r) for r in pool)
         ok = [r for r in pool if mean_rms(r) <= max((1 + rel_tol) * best, best + abs_tol)]
         rec = min(ok, key=lambda r: (len(r.params), mean_rms(r))).model
-    return Selection(rec, sorted(results, key=mean_rms), excluded, {}, SELECTION_RULE)
+    return Selection(rec, sorted(results, key=mean_rms), excluded, {}, SELECTION_RULE, mu_d, sel_warn)
 
 
 def fit_and_select(curves, models: Sequence[str] | None = None, **kw) -> Selection:
@@ -585,7 +631,7 @@ def fit_and_select(curves, models: Sequence[str] | None = None, **kw) -> Selecti
             res.append(fit(curves, name, **kw))
         except Exception as ex:  # noqa: BLE001 - one failing model must not stop the others
             skipped[name] = f"fit failed: {ex}"
-    sel = select_model(res)
+    sel = select_model(res, curves=curves)
     sel.skipped = skipped
     return sel
 
