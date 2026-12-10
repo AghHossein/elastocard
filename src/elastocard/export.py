@@ -49,6 +49,8 @@ class CardInput:
     basis: str = "long_term"
     notes: Optional[List[str]] = None  # extra header lines (e.g. Drucker stable ranges)
     density: Optional[float] = None  # mass density (LS-DYNA RO), in the model's units
+    fit_params: Optional[Dict[str, float]] = None  # the stored fit, when ``params`` were converted from it
+    fit_basis: Optional[str] = None
 
     @property
     def m(self):
@@ -75,7 +77,8 @@ def _as_long_term(ci: CardInput):
     if ci.prony is None or ci.basis == "long_term":
         return ci, []
     g = ci.prony.g_inf
-    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term", ci.notes, ci.density)
+    lt = CardInput(ci.model, ci.scaled(g), ci.name, ci.units, ci.K, ci.prony, "long_term", ci.notes, ci.density,
+                   fit_params=dict(ci.params), fit_basis=ci.basis)
     return lt, [f"fit was on an instantaneous basis; hyperelastic moduli converted to LONG-TERM (x g_inf = {g:.6g})"]
 
 
@@ -117,16 +120,21 @@ def _header(ci: CardInput, fmt: str, cmt: str, notes: List[str]) -> str:
     lines = [
         f"elastocard {__version__} material card, format: {fmt}",
         f"model: {ci.m.label}  ({ci.model})",
-        "fitted parameters (elastocard/Abaqus convention): "
-        + ", ".join(f"{k}={v:.8g}" for k, v in ci.params.items()),
-        f"initial shear modulus mu0 = {ci.mu0:.8g};  bulk modulus K = {ci.bulk:.8g}",
+        (f"fitted parameters (elastocard/Abaqus convention, {ci.fit_basis} basis): "
+         + ", ".join(f"{k}={v:.8g}" for k, v in ci.fit_params.items())) if ci.fit_params else
+        ("fitted parameters (elastocard/Abaqus convention): " + ", ".join(f"{k}={v:.8g}" for k, v in ci.params.items())),
+        *([("long-term (g_inf-scaled) parameters, as written in this card: "
+            + ", ".join(f"{k}={v:.8g}" for k, v in ci.params.items()))] if ci.fit_params else []),
+        f"initial shear modulus mu0 = {ci.mu0:.8g}{' (long-term, g_inf-scaled)' if ci.fit_params else ''};  "
+        f"bulk modulus K = {ci.bulk:.8g}",
         f"units: {ci.units}",
         f"format reference: {ref}",
         f"format status: {status}",
     ]
     if ci.prony is not None:
-        lines.append(f"Prony series ({ci.prony.n} terms), hyperelastic curves taken as {ci.basis} response; "
-                     f"g_inf = {ci.prony.g_inf:.6g}")
+        what = ("the fit was on an instantaneous basis; this card holds the long-term (g_inf-scaled) constants"
+                if ci.fit_params else f"hyperelastic curves taken as {ci.basis} response")
+        lines.append(f"Prony series ({ci.prony.n} terms), {what}; g_inf = {ci.prony.g_inf:.6g}")
     lines += list(ci.notes or []) + notes
     return "\n".join(f"{cmt} {l}" for l in lines) + "\n"
 

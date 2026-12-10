@@ -403,3 +403,14 @@ def test_lsdyna_precision_warning_when_fields_are_too_narrow():
     p = {"mu1": 5e4 + 0.123456789, "alpha1": 9.87654321, "mu2": -5e4, "alpha2": 9.8765, "mu3": 0.3, "alpha3": 2.0}
     assert "PRECISION WARNING" in export_card("ogden3", "lsdyna", p)
     assert "PRECISION WARNING" not in export_card("ogden2", "lsdyna", P["ogden2"])
+
+
+def test_long_term_conversion_is_labelled():
+    """Re-check N7: converted (g_inf-scaled) values are not labelled as the fit."""
+    pytest.importorskip("yaml")
+    from elastocard.library import get_card
+
+    for fmt in ("comsol", "lsdyna", "febio", "calculix"):
+        head = get_card("filaflex-60a-roels2025", fmt)[:3000]
+        assert "instantaneous basis): C10=0.68264227" in head, fmt
+        assert "long-term (g_inf-scaled) parameters, as written in this card: C10=0.5151" in head, fmt

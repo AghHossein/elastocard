@@ -206,5 +206,6 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
     if lt_factor != 1.0:
         from .export import CardInput
 
+        kw.update(fit_params=dict(params), fit_basis="instantaneous")
         params = CardInput(model=model, params=dict(params)).scaled(lt_factor)
     return export_card(model, fmt, params, **kw)
