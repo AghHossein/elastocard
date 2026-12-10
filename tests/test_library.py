@@ -21,10 +21,14 @@ def test_entries_load_and_have_cards():
             assert c["recommended"] is None
             for sub in c["subsets"].values():
                 assert sub["recommended"] in sub["models"] or (
-                    sub["recommended"] is None and "no model meets the selection rule" in sub["status"])
+                    sub["recommended"] is None and sub["status"].startswith("no recommended card: every fit fails"))
         else:
             assert c["recommended"] in c["models"] or (
-                c["recommended"] is None and "no model meets the selection rule" in c["status"])
+                c["recommended"] is None and "no recommended card: every fit fails" in c["status"])
+        for b in [c] + list((c.get("subsets") or {}).values()):
+            st = b.get("status") or ""
+            if "no recommended card" in st:  # one sentence, no repeated status fragments
+                assert st.count("fitted") <= 1 and st.count("no recommended card") == 1, st
 
 
 def test_search():

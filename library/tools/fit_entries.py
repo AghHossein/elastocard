@@ -47,7 +47,37 @@ SEPARATE = {f"{g}-clemente2024": _CLEMENTE for g in
             ("ecoflex-00-10", "ecoflex-00-20", "ecoflex-00-30", "ecoflex-00-45", "ecoflex-00-50",
              "dragon-skin-10", "dragon-skin-20")}
 ERROR = "absolute"
-NO_REC = "fitted; no model meets the selection rule (each model says why under not_recommended): no recommended card"
+CHECKS = [("small-strain mismatch", "the small-strain stiffness check"),
+          ("parameter at its bound", "the parameter-bound check"),
+          ("not Drucker-stable", "the Drucker stability check"),
+          ("ill-conditioned", "the conditioning check"),
+          ("over-parameterised", "the parameters-per-point rule")]
+
+
+def no_card_status(models: dict) -> str:
+    """One sentence: why no fit of a block is recommended, from the models' not_recommended reasons."""
+    import re
+
+    reasons = [m.get("not_recommended") or m.get("error") or "" for m in models.values()]
+    counts, best = {}, None
+    for r in reasons:
+        for key, label in CHECKS:
+            if r.startswith(key):
+                counts[label] = counts.get(label, 0) + 1
+                if key == "small-strain mismatch":
+                    pct = re.search(r"\(([+-]?\d+) %", r)
+                    if pct and (best is None or abs(int(pct.group(1))) < abs(best)):
+                        best = int(pct.group(1))
+                break
+        else:
+            counts["other reasons"] = counts.get("other reasons", 0) + 1
+    tag = lambda label: (f" (closest: {best:+d} %)" if label == CHECKS[0][1] and best is not None
+                         else "")
+    if len(counts) == 1:
+        (label,) = counts
+        return f"no recommended card: every fit fails {label}{tag(label)}"
+    parts = [f"{label}{tag(label)}: {n}" for label, n in sorted(counts.items(), key=lambda kv: -kv[1])]
+    return "no recommended card: every fit fails a selection check (" + "; ".join(parts) + ")"
 NPARAM = {m: len(elastocard.get_model(m).params) for m in CANDIDATES_A + FOAM}
 
 
@@ -99,8 +129,8 @@ def cards_for(entry):
               if "unloading" not in t["label"].lower()]
     if entry.get("compressible"):
         ms, rec = fit_set(curves, FOAM)
-        cards = dict(base, status="fitted (compressible: hyperfoam)" if rec else "fitted (compressible: hyperfoam); " + NO_REC,
-                     recommended=rec, models=ms)
+        cards = dict(base, status="fitted (compressible: hyperfoam)" if rec else
+                     "hyperfoam fits; " + no_card_status(ms), recommended=rec, models=ms)
         notes = []
         if len({c.mode for c in curves}) < 2:
             notes.append("one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). "
@@ -122,7 +152,7 @@ def cards_for(entry):
             ms, rec = fit_set(cs, models)
             subsets[name] = {"curves": [c.label for c in cs], "models": ms, "recommended": rec}
             if rec is None:
-                subsets[name]["status"] = NO_REC
+                subsets[name]["status"] = no_card_status(ms)
             Es[name] = small_strain_modulus(cs[0])
         ratio = Es["compression"] / Es["tension"]
         notes.append(f"small-strain modulus (|strain| <= 5 %): tension {Es['tension']:.4g} MPa, compression "
@@ -132,7 +162,7 @@ def cards_for(entry):
                      recommended=None, models={}, subsets=subsets, notes=notes)
         return cards
     ms, rec = fit_set(curves, models)
-    cards.update(status="fitted" if rec else NO_REC, recommended=rec, models=ms)
+    cards.update(status="fitted" if rec else no_card_status(ms), recommended=rec, models=ms)
     if entry["grade"] != "A":
         cards["notes"] = ["uniaxial data only: stability in equibiaxial / pure shear is reported but not "
                           "constrained by data"]

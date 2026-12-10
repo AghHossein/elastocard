@@ -69,13 +69,13 @@ caveats:
 - Rate stated in the record (0.5 mm/s) does not match the time column; the time column was used.
 - 'Compressible material: incompressible hyperelastic fits are not meaningful.'
 cards:
-  fitted_with: elastocard 0.1.0.dev0
+  fitted_with: elastocard 0.1.0
   date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
-  status: 'fitted (compressible: hyperfoam); fitted; no model meets the selection rule (each model says why under
-    not_recommended): no recommended card'
+  status: 'hyperfoam fits; no recommended card: every fit fails a selection check (the parameter-bound check: 2;
+    the Drucker stability check: 1)'
   recommended: null
   models:
     hyperfoam1:

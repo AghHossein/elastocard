@@ -114,7 +114,7 @@ caveats:
   on the tested batch; break values from the test data (source: dataset) can differ from them because of specimen
   shape, rate and cure.'
 cards:
-  fitted_with: elastocard 0.1.0.dev0
+  fitted_with: elastocard 0.1.0
   date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
@@ -352,8 +352,8 @@ cards:
             the stable range
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
       recommended: null
-      status: 'fitted; no model meets the selection rule (each model says why under not_recommended): no recommended
-        card'
+      status: 'no recommended card: every fit fails a selection check (the Drucker stability check: 6; the small-strain
+        stiffness check (closest: +159 %): 2)'
     compression:
       curves:
       - Ecoflex 00-50 uniaxial compression (average of 5)
