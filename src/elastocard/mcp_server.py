@@ -296,14 +296,19 @@ def build_server(hosted: bool = False, wrap=None):
     return srv
 
 
-def main(argv=None):  # pragma: no cover
+def parse_args(argv=None):
     import argparse
 
     ap = argparse.ArgumentParser(prog="elastocard-mcp", description="elastocard MCP server (stdio by default)")
     ap.add_argument("--http", action="store_true", help="serve streamable HTTP at /mcp (hosted mode, with limits)")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="address to bind with --http (default 127.0.0.1, this machine only; 0.0.0.0 in a container)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 7860)))
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def main(argv=None):  # pragma: no cover
+    a = parse_args(argv)
     if a.http:
         from .hosted import serve
 

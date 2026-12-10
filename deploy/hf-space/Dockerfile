@@ -16,4 +16,4 @@ USER user
 
 EXPOSE 7860
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/healthz', timeout=3)"
-CMD ["elastocard-mcp", "--http", "--port", "7860"]
+CMD ["elastocard-mcp", "--http", "--host", "0.0.0.0", "--port", "7860"]

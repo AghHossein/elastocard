@@ -212,3 +212,14 @@ def test_chunked_oversize_body_is_413(client):
     for path in ("/mcp", "/api/v1/fit_curves"):
         r = client.post(path, headers=H, content=gen())
         assert r.status_code == 413, path
+
+
+def test_http_binds_localhost_by_default():
+    """Re-check N9: a local --http run serves this machine only; the container passes --host 0.0.0.0."""
+    from pathlib import Path
+
+    from elastocard.mcp_server import parse_args
+
+    assert parse_args(["--http"]).host == "127.0.0.1"
+    docker = (Path(__file__).resolve().parents[1] / "deploy" / "hf-space" / "Dockerfile").read_text(encoding="utf-8")
+    assert '"--host", "0.0.0.0"' in docker

@@ -1,6 +1,6 @@
 """Hosted (remote) MCP endpoint: elastocard over streamable HTTP for agents that connect by URL.
 
-    elastocard-mcp --http [--port 7860]          # serves http://0.0.0.0:7860/mcp
+    elastocard-mcp --http [--host 127.0.0.1] [--port 7860]     # serves http://127.0.0.1:7860/mcp
 
 Meant for a small free host (e.g. a Hugging Face Docker Space, 2 vCPU). Kept light:
 
@@ -311,7 +311,7 @@ def _rest_routes(srv, stats=None):
         srv.custom_route(f"/api/v1/{name}", methods=method)(make(name, fn))
 
 
-def serve(host: str = "0.0.0.0", port: int = 7860):  # pragma: no cover
+def serve(host: str = "127.0.0.1", port: int = 7860):  # pragma: no cover
     import uvicorn
 
     # proxy_headers off: uvicorn would otherwise rewrite the client address from the spoofable header;
