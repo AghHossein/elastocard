@@ -65,3 +65,30 @@ def test_inconsistent_entry_has_no_joint_card():
     with pytest.raises(ValueError):
         get_card("ecoflex-00-10-clemente2024", "abaqus")
     assert get_card("ecoflex-00-10-clemente2024", "abaqus", subset="compression")
+
+
+def test_density_and_failure_notes():
+    from elastocard.library import density_of, stretch_limit
+
+    e = load_entry("dragon-skin-30-roels2025")
+    assert density_of(e)[0] == pytest.approx(1.08)
+    v, txt = stretch_limit(e)
+    assert v == pytest.approx(min(i.get("min", i["value"]) for i in e["properties"]["stretch_at_break"]))
+    ab = get_card("dragon-skin-30-roels2025", "abaqus")
+    assert "*DENSITY\n1.08e-09\n" in ab and "** FAILURE: smallest stretch at break" in ab
+    assert "MP,DENS,1,1.08e-09" in get_card("dragon-skin-30-roels2025", "ansys")
+    ls = get_card("dragon-skin-30-roels2025", "lsdyna")
+    assert "1.08e-9" in ls and "RO = 0" not in ls
+    # other unit systems: no silent mismatch, the density is left out
+    assert "*DENSITY" not in get_card("dragon-skin-30-roels2025", "abaqus", units="Pa, m, s")
+    # no density known: none written, the LS-DYNA RO note stays
+    assert density_of(load_entry("natural-rubber-treloar-1944"))[0] is None
+    assert "RO = 0" in get_card("natural-rubber-treloar-1944", "lsdyna")
+    # no specimen failed: reported as a lower bound
+    assert "no specimen failed up to stretch" in get_card("filaflex-60a-roels2025", "abaqus")
+
+
+def test_calculix_card_for_entry_with_prony():
+    """CalculiX has no Prony series: the library writes the long-term card instead of failing."""
+    t = get_card("filaflex-60a-roels2025", "calculix")
+    assert "*VISCOELASTIC" not in t and "g_inf" in t

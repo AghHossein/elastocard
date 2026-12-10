@@ -100,6 +100,49 @@ def search(query: str = "", material_class: Optional[str] = None, min_grade: Opt
     return out
 
 
+DEFAULT_UNITS = "MPa (stress), mm, s; density in tonne/mm^3"
+_SOURCE_RANK = {"dataset": 0, "paper": 1, "datasheet": 2}
+
+
+def density_of(entry: dict):
+    """(density in g/cm3, the property item) from the entry's properties: measured (dataset, paper) before
+    datasheet values; (None, None) when the entry has none."""
+    items = [i for i in ((entry.get("properties") or {}).get("density") or [])
+             if isinstance(i, dict) and i.get("value") is not None and i.get("unit", "g/cm3") == "g/cm3"]
+    if not items:
+        return None, None
+    best = min(items, key=lambda i: _SOURCE_RANK.get(i.get("source"), 3))
+    return float(best["value"]), best
+
+
+def stretch_limit(entry: dict):
+    """(stretch, text) - the largest stretch at which the material is known not to have failed, for the
+    'do not use beyond' note: the smallest specimen failure stretch of the dataset, else the datasheet
+    elongation at break; a lower bound (no specimen failed) is reported as such. (None, None) if unknown."""
+    props = entry.get("properties") or {}
+    best = None
+    for i in props.get("stretch_at_break") or []:
+        if not isinstance(i, dict) or i.get("value") is None:
+            continue
+        if i.get("lower_bound"):
+            return None, (f"no specimen failed up to stretch {float(i['value']):.3g} ({i.get('source', 'dataset')}); "
+                          "the failure stretch is not known")
+        v = float(i.get("min", i["value"]))
+        n = i.get("n")
+        txt = (f"smallest stretch at break in the tests: {v:.3g} ({i.get('source', 'dataset')}"
+               + (f", {n} specimens" if n else "") + "): do not use the card beyond it")
+        if best is None or v < best[0]:
+            best = (v, txt)
+    if best:
+        return best
+    for i in props.get("elongation_at_break") or []:
+        if isinstance(i, dict) and i.get("value") is not None and i.get("unit") == "%":
+            v = 1.0 + float(i["value"]) / 100.0
+            return v, (f"elongation at break {float(i['value']):.3g} % ({i.get('source', 'datasheet')}, typical "
+                       f"value) = stretch {v:.3g}: do not use the card beyond it")
+    return None, None
+
+
 def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optional[str] = None, **kw) -> str:
     """Material card for a library entry, from its stored fit (``model`` defaults to the recommended one)."""
     from .export import export_card
@@ -121,7 +164,15 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
     if model not in block["models"]:
         raise KeyError(f"model '{model}' not fitted for '{entry_id}'. Fitted: {sorted(block['models'])}")
     pr = cards.get("prony")
-    if pr is not None and "prony" not in kw:
+    extra, lt_factor = [], 1.0
+    if pr is not None and "prony" not in kw and fmt.lower() == "calculix":
+        # CalculiX has no Prony viscoelasticity for hyperelastic materials: write the long-term card
+        extra.append("viscoelastic (Prony) data of this entry not written: CalculiX has no Prony series for "
+                     "hyperelastic materials; the card is the long-term (equilibrium) response")
+        if pr.get("basis", "long_term") != "long_term":
+            lt_factor = float(pr["g_inf"])
+            extra.append(f"moduli of the stored (instantaneous) fit multiplied by g_inf = {lt_factor:.6g}")
+    elif pr is not None and "prony" not in kw:
         kw["prony"] = PronyResult(g=pr["g"], tau=pr["tau"], g_inf=pr["g_inf"], G0=pr.get("G0", 1.0),
                                   rms_rel=pr.get("rms_rel", 0.0), max_rel=pr.get("max_rel", 0.0))
         kw.setdefault("basis", pr.get("basis", "long_term"))
@@ -136,6 +187,24 @@ def get_card(entry_id: str, fmt: str, model: Optional[str] = None, subset: Optio
         from .export import warning_notes
 
         kw["notes"] += warning_notes(block["models"][model].get("warnings"))
-    kw.setdefault("units", "MPa (stress), mm or any consistent length, s")
+        _, limit = stretch_limit(e)
+        if limit:
+            kw["notes"].append("FAILURE: " + limit)
+    if extra:
+        kw.setdefault("notes", []).extend(extra)
+    rho, item = density_of(e)
+    if rho is not None and "density" not in kw and kw.get("units", DEFAULT_UNITS) == DEFAULT_UNITS:
+        kw["density"] = rho * 1e-9  # g/cm3 -> tonne/mm^3 (MPa-mm-s system)
+        src = item.get("source", "")
+        kw.setdefault("notes", []).append(
+            f"density {rho:g} g/cm3 = {rho * 1e-9:.4g} tonne/mm^3 ({src}"
+            + (", typical value from the maker, not measured on the tested batch" if src == "datasheet" else "")
+            + ")")
+    kw.setdefault("units", DEFAULT_UNITS)
     kw.setdefault("name", entry_id.upper().replace("-", "_")[:40])
-    return export_card(model, fmt, block["models"][model]["params"], **kw)
+    params = block["models"][model]["params"]
+    if lt_factor != 1.0:
+        from .export import CardInput
+
+        params = CardInput(model=model, params=dict(params)).scaled(lt_factor)
+    return export_card(model, fmt, params, **kw)

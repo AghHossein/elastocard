@@ -572,7 +572,9 @@ def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = Non
     """Export a material card.
 
     ``fit_or_model``: a :class:`~elastocard.fit.FitResult` or a model name (then
-    ``params`` is required). Keywords: name, units, K, prony, basis.
+    ``params`` is required). Keywords: name, units, K, prony, basis, density (mass density in the card's
+    unit system: *DENSITY for Abaqus/CalculiX, MP,DENS for Ansys, RO for LS-DYNA; not written for COMSOL and
+    FEBio).
     """
     fmt = fmt.lower().replace("-", "").replace("_", "")
     if fmt not in EXPORTERS:
@@ -595,4 +597,11 @@ def export_card(fit_or_model, fmt: str, params: Optional[Dict[str, float]] = Non
             why = " (FEBio has no Ogden-Hill hyperfoam material)"
         raise UnsupportedModel(f"{get_model(model).label} cannot be exported to {fmt}{why}; supported: "
                                f"{sorted(SUPPORT[fmt])}")
-    return EXPORTERS[fmt](CardInput(model=model, params=dict(params), **kw))
+    text = EXPORTERS[fmt](CardInput(model=model, params=dict(params), **kw))
+    rho = kw.get("density")
+    if rho is not None:
+        if fmt in ("abaqus", "calculix"):  # inside the *MATERIAL block (Abaqus/CalculiX *DENSITY)
+            text += f"*DENSITY\n{_fmt(rho)}\n"
+        elif fmt == "ansys":
+            text += f"MP,DENS,1,{_fmt(rho)}\n"
+    return text

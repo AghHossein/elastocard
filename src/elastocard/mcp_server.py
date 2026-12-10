@@ -65,7 +65,7 @@ def get_card(material_id: str, format: str, model: Optional[str] = None, subset:
     Returns the card text, fit errors, Drucker-stable ranges, warnings, caveats, citation and licence
     attribution (keep the attribution when the data are reused).
     """
-    from .library import get_card as _gc, load_entry
+    from .library import density_of as _density_of, get_card as _gc, load_entry, stretch_limit as _stretch_limit
 
     e = load_entry(material_id)
     kw = {"K": bulk_modulus} if bulk_modulus else {}
@@ -83,6 +83,7 @@ def get_card(material_id: str, format: str, model: Optional[str] = None, subset:
         "notes": cards.get("notes", []), "grade": e["grade"], "caveats": e.get("caveats", []),
         "citation": e["source"]["citation"], "attribution": e["source"]["licence"].get("attribution"),
         "licence": e["source"]["licence"]["spdx"],
+        "density_g_cm3": _density_of(e)[0], "failure": _stretch_limit(e)[1],
     }
 
 

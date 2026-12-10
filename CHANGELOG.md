@@ -10,6 +10,7 @@
 - library: 30 entries (Roels, Bernat, Clemente silicones; carbonyl-iron MREs; NIST vinyl nitrile foam), all carded; inconsistent tension/compression sets get separate subset cards; library ships inside the package
 - CLI and MCP: one-line user errors / `{"error": ...}` results instead of tracebacks; `elastocard check --subset`
 - `elastocard check`: bulk modulus also scales with the largest stress on the test paths
+- library cards carry the density from the entry's properties (measured before datasheet values; *DENSITY for Abaqus/CalculiX, MP,DENS for Ansys, RO for LS-DYNA; in tonne/mm^3 for the default MPa-mm-s units, left out for other units) and a FAILURE note: the smallest tested stretch at break, else the datasheet elongation at break; CalculiX cards of entries with Prony data are written as the long-term response
 - hosted server: `elastocard-mcp --http` (streamable HTTP at /mcp, JSON at /api/v1), limits and rate limit, Docker files for a Hugging Face Space; anonymous aggregate counters at /stats (calls and errors per tool and day, MCP client names; no IPs, no inputs). The pip package has no telemetry
 
 ## 0.1.0 (unreleased)
