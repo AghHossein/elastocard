@@ -21,11 +21,11 @@ pip install -e ".[library]"
 ```
 
 ```python
-import yaml
 from elastocard import TestCurve, fit
+from elastocard.library import load_entry
 
-# Treloar's classic natural-rubber data: uniaxial, equibiaxial and pure shear
-d = yaml.safe_load(open("library/natural-rubber-treloar-1944.yaml", encoding="utf-8"))
+# Treloar's classic natural-rubber data (ships with the package): uniaxial, equibiaxial and pure shear
+d = load_entry("natural-rubber-treloar-1944")
 curves = [TestCurve(t["mode"], t["stretch"], t["stress"]) for t in d["tests"]]
 
 res = fit(curves, "ogden3")
@@ -100,7 +100,7 @@ All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources liste
 If you have Abaqus, LS-DYNA or FEBio, running `elastocard export <format> --entry natural-rubber-treloar-1944` through a one-element test and reporting the result is the most useful contribution right now.
 
 ## Status
-v0.2 (in progress): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
+v0.1.0 (first public release, in preparation): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence and citation
 Code: Apache-2.0. Library data: from the original authors under their licences (CC BY 4.0; the NIST foam entry under the NIST data licence, public domain in the US); each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.

@@ -57,3 +57,26 @@ def test_mcp_tool_errors_are_readable():
     assert out["parameter_names"] == ["mu1", "alpha1"]
     out = S.friendly(S.fit_curves)(curves=[{"mode": "biaxial", "stretch": [1.1], "stress": [0.1]}])
     assert "mode must be one of" in out["error"]
+
+
+def test_readme_python_example_runs_outside_the_repo(tmp_path, monkeypatch):
+    """Re-check N10: the README Python example works from an installed package (no repo-relative paths)."""
+    import re
+    import runpy
+
+    pytest.importorskip("yaml")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    code = re.findall(r"```python\n(.*?)```", readme, re.S)[0]
+    assert "library/" not in code
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "ex.py").write_text(code, encoding="utf-8")
+    runpy.run_path(str(tmp_path / "ex.py"))
+
+
+def test_version_is_release():
+    """Re-check N11: one version everywhere, no dev suffix."""
+    import elastocard
+
+    meta = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{elastocard.__version__}"' in meta and "dev" not in elastocard.__version__
+    assert f'"version": "{elastocard.__version__}"' in (ROOT / "server.json").read_text(encoding="utf-8")
