@@ -176,3 +176,39 @@ def test_stats_client_names_allowlist(tmp_path):
     assert day["clients"] == {"other": 2, "claude": 1, "cursor": 1}
     text = (tmp_path / "u.json").read_text(encoding="utf-8")
     assert "SECRETMARKER" not in text and "Jane" not in text
+
+
+def test_invalid_arguments_give_400_and_count_as_errors(tmp_path):
+    """N3: invalid numbers are refused with a message (no NaN, no 500) and counted as errors."""
+    from elastocard.usage import UsageStats
+
+    stats = UsageStats(tmp_path / "u.json", flush_every=0.0)
+    with TestClient(hosted.build_app(stats=stats), raise_server_exceptions=False) as c:
+        bad = [{"model": "neo_hookean", "params": {"C10": 0.3}, "stretch_min": -1, "stretch_max": 1e9},
+               {"model": "neo_hookean", "params": {"C10": 0.3}, "stretch_min": 2.0, "stretch_max": 1.5},
+               {"model": "neo_hookean", "params": {"C10": float("nan")}}]
+        for args in bad:
+            r = c.post("/api/v1/check_stability", content=json.dumps(args))
+            assert r.status_code == 400 and "error" in r.json(), (args, r.status_code)
+        r = c.post("/api/v1/export_card", content=json.dumps({"model": "neo_hookean", "params": {"C10": "x"},
+                                                              "format": "abaqus"}))
+        assert r.status_code == 400
+        s = c.get("/stats").json()
+    assert s["errors_total"] == 4
+
+
+def test_get_mcp_is_405(client):
+    """N4: no idle SSE stream on GET /mcp in stateless hosted mode."""
+    r = client.get("/mcp", headers={"accept": "text/event-stream"})
+    assert r.status_code == 405
+
+
+def test_chunked_oversize_body_is_413(client):
+    """N8: a body over the limit without Content-Length gets 413, not 500 / 400."""
+    def gen():
+        for _ in range(hosted.MAX_BODY // 10_000 + 2):
+            yield b" " * 10_000
+
+    for path in ("/mcp", "/api/v1/fit_curves"):
+        r = client.post(path, headers=H, content=gen())
+        assert r.status_code == 413, path

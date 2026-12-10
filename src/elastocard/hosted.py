@@ -157,31 +157,44 @@ class LimitMiddleware:
         for name, value in scope.get("headers") or []:
             if name == b"content-length" and int(value or 0) > MAX_BODY:
                 return await _plain(send, 413, f"request body above {MAX_BODY} bytes")
+        if scope["path"].startswith("/mcp") and scope["method"] != "POST":
+            # stateless JSON mode: no server-to-client stream (GET) and no sessions to delete (DELETE)
+            return await _plain(send, 405, "use POST for MCP requests on this server", [(b"allow", b"POST")])
         if scope["method"] in ("POST", "GET") and not self.limiter.allow(_client_address(scope)):
             return await _plain(send, 429, "rate limit: too many requests per minute, retry shortly",
                                 [(b"retry-after", b"30")])
-        seen, chunks = 0, []
-        watch = self.stats is not None and scope["method"] == "POST" and scope["path"].startswith("/mcp")
-
-        async def limited_receive():
-            nonlocal seen
+        if scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+        # read the whole body first (at most MAX_BODY bytes; chunked bodies included), then replay it
+        chunks, seen = [], 0
+        while True:
             msg = await receive()
-            if msg["type"] == "http.request":
-                body = msg.get("body", b"")
-                seen += len(body)
-                if seen > MAX_BODY:
-                    raise ValueError("request body too large")
-                if watch:
-                    chunks.append(body)
-                    if not msg.get("more_body"):
-                        from .usage import client_name_from_body
+            if msg["type"] == "http.disconnect":
+                return
+            body = msg.get("body", b"")
+            seen += len(body)
+            if seen > MAX_BODY:
+                return await _plain(send, 413, f"request body above {MAX_BODY} bytes")
+            chunks.append(body)
+            if not msg.get("more_body"):
+                break
+        body = b"".join(chunks)
+        if self.stats is not None and scope["path"].startswith("/mcp"):
+            from .usage import client_name_from_body
 
-                        name = client_name_from_body(b"".join(chunks))
-                        if name is not None:  # only the MCP initialize message carries it
-                            self.stats.count_client(name)
-            return msg
+            name = client_name_from_body(body)
+            if name is not None:  # only the MCP initialize message carries it
+                self.stats.count_client(name)
+        sent = False
 
-        return await self.app(scope, limited_receive, send)
+        async def replay():
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        return await self.app(scope, replay, send)
 
 
 async def _plain(send, status: int, text: str, headers=None):
@@ -284,7 +297,12 @@ def _rest_routes(srv, stats=None):
             except TypeError as ex:  # unknown or missing arguments
                 out = {"error": f"TypeError: {ex}"}
             status = 400 if isinstance(out, dict) and "error" in out else 200
-            return JSONResponse(out, status)
+            try:
+                return JSONResponse(out, status)
+            except ValueError:  # non-finite numbers in a result: never a 500
+                if stats is not None:
+                    stats.count_call(name, error=True)
+                return JSONResponse({"error": "the result contains non-finite numbers; check the inputs"}, 400)
 
         return handler
 

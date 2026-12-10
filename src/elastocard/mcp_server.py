@@ -161,7 +161,9 @@ def export_card(model: str, params: Dict[str, float], format: str, bulk_modulus:
         pr = PronyResult(g=list(prony_g), tau=list(prony_tau), g_inf=1.0 - sum(prony_g), G0=1.0,
                          rms_rel=0.0, max_rel=0.0)
     m = get_model(model)
-    p = [params[k] for k in m.params]
+    p = _checked_params(model, params)
+    if bulk_modulus is not None and not (isinstance(bulk_modulus, (int, float)) and 0 < bulk_modulus < 1e300):
+        raise ValueError("bulk_modulus must be a positive number")
     st = _check(m, p).to_dict()["modes"]
     from .export import stability_notes
 
@@ -185,14 +187,42 @@ def check_stability(model: str, params: Dict[str, float], stretch_min: float = 0
     whole range stretch_min..stretch_max is stable, plus the initial shear modulus.
     """
     m = get_model(model)
-    rep = _check(m, [params[k] for k in m.params], lam_min=stretch_min, lam_max=stretch_max)
+    p = _checked_params(model, params)
+    lo, hi = STRETCH_LIMITS
+    if not (lo <= stretch_min < 1.0 < stretch_max <= hi):
+        raise ValueError(f"need {lo:g} <= stretch_min < 1 < stretch_max <= {hi:g} (got {stretch_min!r}, "
+                         f"{stretch_max!r})")
+    rep = _check(m, p, lam_min=stretch_min, lam_max=stretch_max)
     out = rep.to_dict()
-    out["initial_shear_modulus"] = m.shear_modulus([params[k] for k in m.params])
+    out["initial_shear_modulus"] = m.shear_modulus(p)
     out["parameter_names"] = m.params
     return out
 
 
 TOOLS = [search_materials, get_card, fit_curves, export_card, check_stability]
+
+STRETCH_LIMITS = (0.01, 100.0)
+
+
+def _checked_params(model: str, params) -> list:
+    """The parameter vector of ``model`` from ``params``, refusing missing, extra or non-finite values."""
+    import math
+
+    m = get_model(model)
+    if not isinstance(params, dict):
+        raise ValueError(f"params must be an object, e.g. {dict.fromkeys(m.params, 0.1)}")
+    missing = [k for k in m.params if k not in params]
+    extra = [k for k in params if k not in m.params]
+    if missing or extra:
+        raise ValueError(f"{m.name} needs exactly the parameters {m.params}"
+                         + (f"; missing {missing}" if missing else "") + (f"; unknown {extra}" if extra else ""))
+    out = []
+    for k in m.params:
+        v = params[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError(f"parameter {k} must be a finite number (got {v!r})")
+        out.append(float(v))
+    return out
 
 # human titles; every tool only reads the library or computes: read-only, not destructive, closed world
 TITLES = {"search_materials": "Search material library", "get_card": "Get material card from library",
@@ -220,7 +250,7 @@ def friendly(f):
         except Exception as ex:  # noqa: BLE001 - every failure is reported to the client
             msg = ex.args[0] if isinstance(ex, KeyError) and ex.args else str(ex)
             out = {"error": f"{type(ex).__name__}: {msg}"}
-            if isinstance(ex, KeyError) and "params" in kw and "model" in kw:
+            if isinstance(ex, (KeyError, ValueError)) and "params" in kw and "model" in kw:
                 try:
                     out["parameter_names"] = get_model(kw["model"]).params
                 except KeyError:
