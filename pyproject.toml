@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elastocard"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Fit hyperelastic and Prony-series models to rubber test data and export checked material cards for Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX and FEBio."
 readme = "README.md"
 license = "Apache-2.0"
