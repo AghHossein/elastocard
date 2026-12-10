@@ -54,9 +54,10 @@ def test_few_points_do_not_crash(n):
     lam = np.linspace(1.2, 2.5, n)
     c = TestCurve("uniaxial", lam, nominal_stress("neo_hookean", [0.3], "uniaxial", lam))
     sel = fit_and_select(c)
-    assert sel.results and all(len(r.params) <= n for r in sel.results)
+    assert all(len(r.params) <= n / 3 for r in sel.results)  # re-check N5: skipped before fitting
     assert all("parameters for" in why for m, why in sel.skipped.items())
     assert "ogden3" in sel.skipped
+    assert bool(sel.results) == (n >= 3) and (sel.recommended is not None) == (n >= 3)
 
 
 def test_select_model_empty_pool():

@@ -171,7 +171,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -373,6 +373,8 @@ cards:
         them before use'
       - 'ill-conditioned fit: moduli cancel each other (max |modulus| = 2.43e+04 x mu0); prefer a model with fewer
         terms'
+      - 'parameter at its bound: alpha1 = -0.200007 (bound -0.2); the data do not determine it (behaviour beyond
+        the data is an artefact of the bound)'
       not_recommended: 'ill-conditioned fit: moduli cancel each other (max |modulus| = 2.43e+04 x mu0); prefer a
         model with fewer terms'
     arruda_boyce:

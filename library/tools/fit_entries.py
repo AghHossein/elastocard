@@ -99,7 +99,8 @@ def cards_for(entry):
               if "unloading" not in t["label"].lower()]
     if entry.get("compressible"):
         ms, rec = fit_set(curves, FOAM)
-        cards = dict(base, status="fitted (compressible: hyperfoam)", recommended=rec, models=ms)
+        cards = dict(base, status="fitted (compressible: hyperfoam)" if rec else "fitted (compressible: hyperfoam); " + NO_REC,
+                     recommended=rec, models=ms)
         notes = []
         if len({c.mode for c in curves}) < 2:
             notes.append("one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). "

@@ -489,40 +489,11 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          - 'parameter at its bound: alpha1 = -30 (bound -30); the data do not determine it (behaviour beyond the
+            data is an artefact of the bound)'
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden3:
-          params:
-            mu1: -8.9386725e-06
-            alpha1: -30.0
-            mu2: 0.075030461
-            alpha2: 1.9619577
-            mu3: 0.001546835
-            alpha3: 30.0
-          mu0: 0.0765684
-          errors:
-          - curve: uniaxial (Ecoflex 00-45 uniaxial compression (average of 5))
-            n: 12
-            rms_rel: 0.005341
-            max_rel: 0.0117
-            r2: 0.999713
-          drucker:
-            uniaxial:
-              stable_range: [0.7161, 1.758]
-              fully_stable: false
-            equibiaxial:
-              stable_range: [0.7551, 1.18]
-              fully_stable: false
-            pure_shear:
-              stable_range: [0.7295, 1.371]
-              fully_stable: false
-          warnings:
-          - no candidate is Drucker-stable over the stretch range of the data
-          - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
-            them before use'
-          - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
-            the stable range
-          - 'over-parameterised: 6 parameters for 12 data points (rule: at most 4, one per 3 points)'
-          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+          error: '6 parameters for 12 data points (rule: at most one parameter per 3 points)'
         arruda_boyce:
           params:
             mu: 0.077621918
@@ -571,6 +542,10 @@ cards:
           warnings:
           - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
             them before use'
+          - 'parameter at its bound: Jm = 1e+06 (bound 1e+06); the data do not determine it (behaviour beyond the
+            data is an artefact of the bound)'
+          not_recommended: 'parameter at its bound: Jm = 1e+06 (bound 1e+06); the data do not determine it (behaviour
+            beyond the data is an artefact of the bound)'
       recommended: neo_hookean
   notes:
   - 'small-strain modulus (|strain| <= 5 %): tension 0.07824 MPa, compression 0.2226 MPa, ratio 2.85'

@@ -115,3 +115,29 @@ def test_compression_only_and_tension_compression():
     t = curves(("uniaxial",), noise=0.01)[0]
     sel = fit_and_select([c, t], FAST)
     check_selection(sel, mu0_tol=0.05)
+
+
+def test_parameter_at_bound_not_recommended():
+    """N6: a shape parameter on (or within 1 % of) its fit bound is not determined by the data."""
+    from elastocard.fit import params_at_bound
+
+    assert params_at_bound("arruda_boyce", {"mu": 0.03, "lambda_m": 1.0001})
+    assert params_at_bound("ogden1", {"mu1": 0.1, "alpha1": 29.9})
+    assert not params_at_bound("ogden1", {"mu1": 0.1, "alpha1": 2.0})
+    # 1 % compression of a gel: the Arruda-Boyce locking stretch runs to its bound
+    lam = np.linspace(0.99, 0.9999, 12)
+    c = TestCurve("uniaxial", lam, nominal_stress("neo_hookean", [0.017], "uniaxial", lam) * (1 + 0.003 * np.sin(40 * lam)))
+    r = fit(c, "arruda_boyce")
+    if r.params["lambda_m"] < 1.0101:
+        assert any(w.startswith("parameter at its bound") for w in r.warnings)
+    sel = fit_and_select([c], ["neo_hookean", "arruda_boyce"])
+    rec = next(x for x in sel.results if x.model == sel.recommended)
+    assert not params_at_bound(rec.model, rec.params)
+
+
+def test_overparameterised_candidates_not_fitted():
+    """N5: candidates the rule would reject (parameters > points / 3) are skipped before fitting."""
+    cs = curves(("uniaxial",), n=6, noise=0.0)
+    sel = fit_and_select(cs, ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden3"])
+    assert "ogden3" in sel.skipped and "yeoh" in sel.skipped  # 6 and 3 parameters for 6 points
+    assert sorted(r.model for r in sel.results) == ["mooney_rivlin2", "neo_hookean"]

@@ -294,6 +294,8 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          - 'parameter at its bound: alpha3 = 30 (bound 30); the data do not determine it (behaviour beyond the
+            data is an artefact of the bound)'
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         arruda_boyce:
           params:
@@ -482,41 +484,11 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          - 'parameter at its bound: alpha1 = -30 (bound -30); the data do not determine it (behaviour beyond the
+            data is an artefact of the bound)'
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden3:
-          params:
-            mu1: -1.7153335e-07
-            alpha1: -30.0
-            mu2: 0.0060909354
-            alpha2: 0.2
-            mu3: 0.015433424
-            alpha3: 4.2093018
-          mu0: 0.0215242
-          errors:
-          - curve: uniaxial (Ecoflex 00-10 uniaxial compression (average of 5))
-            n: 12
-            rms_rel: 0.003572
-            max_rel: 0.007937
-            r2: 0.999854
-          drucker:
-            uniaxial:
-              stable_range: [0.6699, 2.061]
-              fully_stable: false
-            equibiaxial:
-              stable_range: [0.6966, 1.222]
-              fully_stable: false
-            pure_shear:
-              stable_range: [0.673, 1.486]
-              fully_stable: false
-          warnings:
-          - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 1.28e-05
-            (vs 9.84e-06) was chosen
-          - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
-            them before use'
-          - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
-            the stable range
-          - 'over-parameterised: 6 parameters for 12 data points (rule: at most 4, one per 3 points)'
-          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+          error: '6 parameters for 12 data points (rule: at most one parameter per 3 points)'
         arruda_boyce:
           params:
             mu: 0.020388802

@@ -128,7 +128,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -299,8 +299,10 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
-      not_recommended: 'small-strain mismatch: initial shear modulus 0.3065 vs 0.2643 from the data near stretch
-        1 (+16 %, limit 15 %)'
+      - 'parameter at its bound: alpha2 = 0.201253 (bound 0.2); the data do not determine it (behaviour beyond the
+        data is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: alpha2 = 0.201253 (bound 0.2); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     arruda_boyce:
       params:
         mu: 0.27496922

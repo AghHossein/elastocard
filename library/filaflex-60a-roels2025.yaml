@@ -161,7 +161,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -382,8 +382,10 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
-      not_recommended: 'small-strain mismatch: initial shear modulus 1.641 vs 2.116 from the data near stretch 1
-        (-22 %, limit 15 %)'
+      - 'parameter at its bound: lambda_m = 1000 (bound 1000); the data do not determine it (behaviour beyond the
+        data is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: lambda_m = 1000 (bound 1000); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     gent:
       params:
         mu: 1.6409339
@@ -413,8 +415,10 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
-      not_recommended: 'small-strain mismatch: initial shear modulus 1.641 vs 2.116 from the data near stretch 1
-        (-22 %, limit 15 %)'
+      - 'parameter at its bound: Jm = 1e+06 (bound 1e+06); the data do not determine it (behaviour beyond the data
+        is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: Jm = 1e+06 (bound 1e+06); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'
   prony:

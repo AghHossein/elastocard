@@ -78,7 +78,7 @@ caveats:
   paper is published. Filled elastomers show Mullins softening; this is first-loading data.
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -250,6 +250,8 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      - 'parameter at its bound: alpha2 = -0.2 (bound -0.2); the data do not determine it (behaviour beyond the
+        data is an artefact of the bound)'
       not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:
@@ -275,6 +277,10 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'parameter at its bound: lambda_m = 999.999 (bound 1000); the data do not determine it (behaviour beyond
+        the data is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: lambda_m = 999.999 (bound 1000); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     gent:
       params:
         mu: 0.11481248
@@ -299,5 +305,9 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'parameter at its bound: Jm = 999998 (bound 1e+06); the data do not determine it (behaviour beyond the data
+        is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: Jm = 999998 (bound 1e+06); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
   notes:
   - 'uniaxial data only: stability in equibiaxial / pure shear is reported but not constrained by data'

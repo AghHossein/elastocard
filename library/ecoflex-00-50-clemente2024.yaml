@@ -485,41 +485,11 @@ cards:
             them before use'
           - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
             the stable range
+          - 'parameter at its bound: alpha1 = -30 (bound -30); the data do not determine it (behaviour beyond the
+            data is an artefact of the bound)'
           not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
         ogden3:
-          params:
-            mu1: -0.024643509
-            alpha1: -13.337301
-            mu2: 0.023305907
-            alpha2: -13.493832
-            mu3: 0.067542883
-            alpha3: 0.20000016
-          mu0: 0.0662053
-          errors:
-          - curve: uniaxial (Ecoflex 00-50 uniaxial compression (average of 5))
-            n: 12
-            rms_rel: 0.002828
-            max_rel: 0.008116
-            r2: 0.999908
-          drucker:
-            uniaxial:
-              stable_range: [0.1, 10.0]
-              fully_stable: true
-            equibiaxial:
-              stable_range: [0.1, 4.315]
-              fully_stable: false
-            pure_shear:
-              stable_range: [0.1, 10.0]
-              fully_stable: true
-          warnings:
-          - best unconstrained candidate was Drucker-unstable on the data range; a stable one with cost 8e-06 (vs
-            1.6e-06) was chosen
-          - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
-            them before use'
-          - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside
-            the stable range
-          - 'over-parameterised: 6 parameters for 12 data points (rule: at most 4, one per 3 points)'
-          not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
+          error: '6 parameters for 12 data points (rule: at most one parameter per 3 points)'
         arruda_boyce:
           params:
             mu: 0.059421081

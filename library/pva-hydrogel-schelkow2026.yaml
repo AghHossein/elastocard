@@ -71,12 +71,12 @@ caveats:
 - 'Small strain range: the card describes moderate compression only.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
   status: fitted
-  recommended: arruda_boyce
+  recommended: neo_hookean
   models:
     neo_hookean:
       params:
@@ -246,6 +246,8 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      - 'parameter at its bound: alpha3 = 30 (bound 30); the data do not determine it (behaviour beyond the data
+        is an artefact of the bound)'
       - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
       not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
@@ -272,7 +274,11 @@ cards:
       warnings:
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'parameter at its bound: lambda_m = 1.0001 (bound 1.0001); the data do not determine it (behaviour beyond
+        the data is an artefact of the bound)'
       - 'uniaxial data only reach stretch 0.991: large-strain behaviour is extrapolated'
+      not_recommended: 'parameter at its bound: lambda_m = 1.0001 (bound 1.0001); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     gent:
       params:
         mu: 0.028486921

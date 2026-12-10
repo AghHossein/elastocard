@@ -83,12 +83,12 @@ caveats:
 - Intermediate-rate tests (1e-2 to 10 1/s) exist in the same dataset and are not yet included.
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
   status: 'fitted (compressible: hyperfoam)'
-  recommended: hyperfoam2
+  recommended: hyperfoam1
   models:
     hyperfoam1:
       params:
@@ -120,6 +120,7 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - small-strain stiffness not checked (compressible models)
     hyperfoam2:
       params:
         mu1: 0.034786307
@@ -152,7 +153,10 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
-      - small-strain stiffness not checked (compressible models)
+      - 'parameter at its bound: alpha1 = 0.2 (bound 0.2), alpha2 = 29.9996 (bound 30); the data do not determine
+        it (behaviour beyond the data is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: alpha1 = 0.2 (bound 0.2), alpha2 = 29.9996 (bound 30); the data
+        do not determine it (behaviour beyond the data is an artefact of the bound)'
     hyperfoam3:
       params:
         mu1: 0.0041861062
@@ -187,6 +191,10 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'parameter at its bound: alpha2 = 0.200247 (bound 0.2); the data do not determine it (behaviour beyond the
+        data is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: alpha2 = 0.200247 (bound 0.2); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
   notes:
   - 'one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). Lateral-strain or volumetric
     data would fix it'

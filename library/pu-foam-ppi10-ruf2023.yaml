@@ -70,12 +70,13 @@ caveats:
 - 'Compressible material: incompressible hyperelastic fits are not meaningful.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
-  status: 'fitted (compressible: hyperfoam)'
-  recommended: hyperfoam2
+  status: 'fitted (compressible: hyperfoam); fitted; no model meets the selection rule (each model says why under
+    not_recommended): no recommended card'
+  recommended: null
   models:
     hyperfoam1:
       params:
@@ -107,6 +108,10 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
+      - 'parameter at its bound: alpha1 = 30 (bound 30); the data do not determine it (behaviour beyond the data
+        is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: alpha1 = 30 (bound 30); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     hyperfoam2:
       params:
         mu1: 1.8062032e-05
@@ -139,7 +144,10 @@ cards:
         give lateral-strain or a second mode, or fix nu yourself'
       - 'fitted to uniaxial data only: predictions in other deformation modes are not constrained by data; test
         them before use'
-      - small-strain stiffness not checked (compressible models)
+      - 'parameter at its bound: alpha2 = 30 (bound 30); the data do not determine it (behaviour beyond the data
+        is an artefact of the bound)'
+      not_recommended: 'parameter at its bound: alpha2 = 30 (bound 30); the data do not determine it (behaviour
+        beyond the data is an artefact of the bound)'
     hyperfoam3:
       params:
         mu1: 0.0020613214
@@ -177,10 +185,10 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      - 'parameter at its bound: alpha1 = 0.2 (bound 0.2), alpha3 = 30 (bound 30); the data do not determine it
+        (behaviour beyond the data is an artefact of the bound)'
       not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
   notes:
   - 'one test mode: the Poisson ratio cannot be identified; nu = 0 assumed (open-cell foam). Lateral-strain or volumetric
     data would fix it'
-  - an exponent of the recommended fit sits at the bound |alpha| = 30 (sharp plateau onset); a larger exponent would
-    fit the knee better but is numerically stiff
   - loading curve only; hysteresis (unloading) and Mullins-type softening are not modelled

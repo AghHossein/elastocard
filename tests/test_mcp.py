@@ -17,8 +17,10 @@ def test_search_and_get_card():
     assert "ecoflex-00-30-roels2025" in ids and all(i.startswith("ecoflex-00-30") for i in ids)
     out = S.get_card("ecoflex-00-30-roels2025", "abaqus")
     assert "*HYPERELASTIC" in out["card"] and out["attribution"] and out["licence"] == "CC-BY-4.0"
-    foam = S.get_card("pu-foam-ppi10-ruf2023", "abaqus")
-    assert "*HYPERFOAM" in foam["card"]
+    foam = S.get_card("pu-foam-ppi10-ruf2023", "abaqus")  # no recommended card (exponent at its bound)
+    assert "no recommended model" in foam["error"] and "hyperfoam2" in foam["error"]
+    foam = S.get_card("pu-foam-ppi10-ruf2023", "abaqus", model="hyperfoam2")
+    assert "*HYPERFOAM" in foam["card"] and "parameter at its bound" in foam["card"]
     bad = S.get_card("pu-foam-ppi10-ruf2023", "lsdyna")
     assert "error" in bad
 

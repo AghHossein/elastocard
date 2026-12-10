@@ -175,7 +175,7 @@ caveats:
   shape, rate and cure.'
 cards:
   fitted_with: elastocard 0.1.0.dev0
-  date: '2026-12-09'
+  date: '2026-12-10'
   error_measure: rms and max of (model - data) / max|data of the curve|; each curve weighted equally
   convention: Abaqus/CalculiX (export converts per code)
   stress_unit: MPa
@@ -372,6 +372,8 @@ cards:
         them before use'
       - not Drucker-stable everywhere on 0.1 <= lambda <= 10 (see stability report); keep simulations inside the
         stable range
+      - 'parameter at its bound: alpha1 = -0.2 (bound -0.2); the data do not determine it (behaviour beyond the
+        data is an artefact of the bound)'
       not_recommended: not Drucker-stable everywhere on 0.1 <= stretch <= 10
     arruda_boyce:
       params:

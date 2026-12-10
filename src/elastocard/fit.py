@@ -306,6 +306,31 @@ def _shape_bounds(model, s0, curves):
     raise ValueError(model.name)
 
 
+BOUND_TOL = 0.01  # a shape parameter within 1 % of a fit bound is "at the bound"
+
+
+def params_at_bound(model, params: Dict[str, float], curves=None, fixed=()) -> List[str]:
+    """Shape parameters (Ogden/foam exponents, nu, Arruda-Boyce lambda_m, Gent J_m) that sit on, or within
+    BOUND_TOL of, the bound the fit imposes: the data do not determine them. ``fixed`` names are skipped;
+    the Gent bound needs ``curves``."""
+    m = get_model(model) if isinstance(model, str) else model
+    if m.linear:
+        return []
+    names = [k for k in m.params if k not in m.moduli]
+    s = np.array([params[k] for k in names], dtype=float)
+    if m.name == "gent" and not curves:
+        return []
+    lo, hi = _shape_bounds(m, s, curves or [])
+    out = []
+    for k, v, a, b in zip(names, s, lo, hi):
+        if k in fixed:
+            continue
+        for bound in (a, b):
+            if abs(v - bound) <= BOUND_TOL * max(abs(bound), 1e-12):
+                out.append(f"{k} = {v:.6g} (bound {bound:.6g})")
+    return out
+
+
 def _errors(model, p, curves, error, floor) -> List[ModeError]:
     out = []
     for c in curves:
@@ -485,6 +510,10 @@ def fit(curves: Iterable[TestCurve] | TestCurve, model: str, *, error: str = "ab
     why = ill_conditioning(m, p)
     if why:
         warnings.append(f"ill-conditioned fit: {why}; prefer a model with fewer terms")
+    at_bound = params_at_bound(m, dict(zip(m.params, p)), curves, fixed=tuple(fixed))
+    if at_bound:
+        warnings.append("parameter at its bound: " + ", ".join(at_bound) + "; the data do not determine it "
+                        "(behaviour beyond the data is an artefact of the bound)")
     npts = sum(len(c.stress) for c in curves)
     nfree = len(m.params) - len(fixed)
     if nfree > npts * MAX_PARAM_FRACTION:
@@ -549,7 +578,7 @@ SMALL_STRAIN_MIN_POINTS = 4
 SMALL_STRAIN_TOL = 0.15
 
 SELECTION_RULE = ("eligible: Drucker-stable in all modes for 0.1 <= stretch <= 10, not ill-conditioned, at most one "
-                  "parameter per 3 data points, initial shear modulus within 15 % of the data's small-strain "
+                  "parameter per 3 data points, no shape parameter within 1 % of its fit bound, initial shear modulus within 15 % of the data's small-strain "
                   "modulus (Neo-Hookean fit to the points with 0.8 <= stretch <= 1.3, checked when there are at "
                   "least 4); recommended: the eligible model with the fewest parameters whose error is within "
                   "10 % (or 0.5 percentage points) of the best eligible error")
@@ -597,6 +626,8 @@ def select_model(results: Sequence[FitResult], rel_tol: float = 0.10, abs_tol: f
             excluded[r.model] = "not Drucker-stable everywhere on 0.1 <= stretch <= 10"
         elif any(w.startswith("ill-conditioned") for w in r.warnings):
             excluded[r.model] = next(w for w in r.warnings if w.startswith("ill-conditioned"))
+        elif any(w.startswith("parameter at its bound") for w in r.warnings):
+            excluded[r.model] = next(w for w in r.warnings if w.startswith("parameter at its bound"))
         elif any(w.startswith("over-parameterised") for w in r.warnings):
             excluded[r.model] = next(w for w in r.warnings if w.startswith("over-parameterised"))
         elif mu_d is not None and mu_d > 0 and abs(r.shear_modulus / mu_d - 1) > SMALL_STRAIN_TOL:
@@ -624,8 +655,9 @@ def fit_and_select(curves, models: Sequence[str] | None = None, **kw) -> Selecti
     res, skipped = [], {}
     for name in list(models or MODELS):
         n = len(get_model(name).params) - len(kw.get("fixed") or {})
-        if n > npts:
-            skipped[name] = f"{n} parameters for {npts} data points"
+        if n > npts * MAX_PARAM_FRACTION:  # the rule would reject it anyway: don't spend the time
+            skipped[name] = (f"{n} parameters for {npts} data points (rule: at most one parameter per "
+                             f"{int(round(1 / MAX_PARAM_FRACTION))} points)")
             continue
         try:
             res.append(fit(curves, name, **kw))
