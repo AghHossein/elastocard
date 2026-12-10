@@ -80,3 +80,17 @@ def test_version_is_release():
     meta = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert f'version = "{elastocard.__version__}"' in meta and "dev" not in elastocard.__version__
     assert f'"version": "{elastocard.__version__}"' in (ROOT / "server.json").read_text(encoding="utf-8")
+
+
+def test_example_script_uses_the_shared_rule(capsys, monkeypatch, tmp_path):
+    """Re-check N12: examples/csv_to_abaqus_ansys.py recommends what `elastocard fit -m all` recommends."""
+    import runpy
+    import sys
+
+    t = ROOT / "examples" / "data" / "dragon_skin_30_tension.csv"
+    c = ROOT / "examples" / "data" / "dragon_skin_30_compression.csv"
+    main(["fit", f"uniaxial:{t}", f"uniaxial:{c}", "-m", "all", "--json"])
+    rec = json.loads(capsys.readouterr().out)["selection"]["recommended"]
+    monkeypatch.setattr(sys, "argv", ["csv_to_abaqus_ansys.py"])
+    runpy.run_path(str(ROOT / "examples" / "csv_to_abaqus_ansys.py"), run_name="__main__")
+    assert f"Recommended: {rec}" in capsys.readouterr().out

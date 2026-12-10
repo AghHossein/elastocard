@@ -22,6 +22,7 @@ import argparse
 from pathlib import Path
 
 import elastocard as ec
+from elastocard.fit import mean_rms
 from elastocard.io import load_csv
 
 HERE = Path(__file__).resolve().parent
@@ -39,21 +40,28 @@ def main():
                            label="compression")
     curves = [tension, compression]
 
-    # 2. Fit candidate models. error="absolute" measures misfit relative to each curve's maximum stress, which
-    #    is robust to the noisy small-strain points of real tests.
-    candidates = ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden1", "ogden2", "arruda_boyce", "gent"]
-    results = ec.fit_all(curves, candidates, error="absolute")
-    print("Ranking (rms error over both curves; 'stable' = Drucker-stable in uniaxial, equibiaxial and pure "
-          "shear for 0.1 <= stretch <= 10):")
-    for r in results:
-        rms = max(e.rms_rel for e in r.errors)
-        print(f"  {r.model:15s} worst-curve rms {100 * rms:5.2f} %   stable: {r.stability.stable}")
+    # 2. Fit every incompressible model and apply elastocard's selection rule, the same one the CLI
+    #    (`elastocard fit -m all`), the library and the MCP server use: eligible fits are Drucker-stable in
+    #    uniaxial, equibiaxial and pure shear for 0.1 <= stretch <= 10 (an FE model may reach modes you did not
+    #    test), well-conditioned, match the initial stiffness of the data, and have at most one parameter per
+    #    3 points; among them the fewest parameters within 10 % of the best error. error="absolute" measures
+    #    misfit relative to each curve's maximum stress (robust to noisy small-strain points).
+    sel = ec.fit_and_select(curves, error="absolute")
+    print("Ranking (rms over the curves):")
+    for r in sel.results:
+        why = sel.excluded.get(r.model, "eligible")
+        print(f"  {r.model:15s} {100 * mean_rms(r):5.2f} %   {why}")
+    for m, why in sel.skipped.items():
+        print(f"  {m:15s} skipped: {why}")
+    for w in sel.warnings:
+        print(f"  WARNING: {w}")
 
-    # 3. Choose: the best fit that is stable everywhere. A fit that is unstable in a mode you did not test
-    #    (e.g. equibiaxial) can make an FE run diverge or give a spurious instability.
-    stable = [r for r in results if r.stability.stable]
-    best = stable[0] if stable else results[0]
-    print("\nChosen card:\n" + best.summary())
+    # 3. The recommended card. If no fit meets the rule there is no card: more data (another test mode, more
+    #    points near stretch 1) is the fix, not a looser rule.
+    if sel.recommended is None:
+        raise SystemExit("no model meets the selection rule; see the reasons above")
+    best = next(r for r in sel.results if r.model == sel.recommended)
+    print(f"\nRecommended: {best.model}\n" + best.summary())
 
     # 4. Export. The header of each card records the source data, units, the parameter convention and the
     #    stable stretch ranges, so the card documents itself.
