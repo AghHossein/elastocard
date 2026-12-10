@@ -39,6 +39,9 @@ FIT_TIMEOUT = _env("FIT_TIMEOUT", 10.0)  # s
 MAX_PARALLEL_FITS = _env("MAX_PARALLEL_FITS", 2)
 RATE_PER_MIN = _env("RATE_PER_MIN", 30)
 GLOBAL_RATE_PER_MIN = _env("GLOBAL_RATE_PER_MIN", 600)
+# reverse proxies in front of the server that append to X-Forwarded-For (Hugging Face Spaces: 1);
+# 0 = ignore the header and use the socket peer (direct exposure)
+TRUSTED_PROXIES = _env("TRUSTED_PROXIES", 0)
 HOSTED_AUTO_MODELS = ["neo_hookean", "mooney_rivlin2", "yeoh", "ogden1", "ogden2", "ogden3", "arruda_boyce"]
 
 _fit_slots = threading.BoundedSemaphore(MAX_PARALLEL_FITS)
@@ -128,11 +131,18 @@ class RateLimiter:
 
 
 def _client_address(scope) -> str:
-    for name, value in scope.get("headers") or []:
-        if name == b"x-forwarded-for":  # behind the host's proxy: first hop is the client
-            return value.decode("latin-1").split(",")[0].strip()
+    """The address the rate limit keys on. X-Forwarded-For is client-controlled except for the entries the
+    trusted proxies append at its right end: with N trusted proxies the client is the N-th entry from the
+    right. With N = 0, or fewer entries than N, the header is ignored and the socket peer is used."""
     client = scope.get("client")
-    return client[0] if client else "unknown"
+    peer = client[0] if client else "unknown"
+    if TRUSTED_PROXIES <= 0:
+        return peer
+    hops = []
+    for name, value in scope.get("headers") or []:
+        if name == b"x-forwarded-for":  # several headers are joined in order
+            hops += [h.strip() for h in value.decode("latin-1").split(",") if h.strip()]
+    return hops[-TRUSTED_PROXIES] if len(hops) >= TRUSTED_PROXIES else peer
 
 
 class LimitMiddleware:
@@ -286,5 +296,6 @@ def _rest_routes(srv, stats=None):
 def serve(host: str = "0.0.0.0", port: int = 7860):  # pragma: no cover
     import uvicorn
 
-    uvicorn.run(build_app(), host=host, port=port, proxy_headers=True, forwarded_allow_ips="*",
-                log_level="warning", access_log=False)
+    # proxy_headers off: uvicorn would otherwise rewrite the client address from the spoofable header;
+    # _client_address applies the trusted-proxy rule itself
+    uvicorn.run(build_app(), host=host, port=port, proxy_headers=False, log_level="warning", access_log=False)

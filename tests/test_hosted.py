@@ -134,3 +134,27 @@ def test_no_telemetry_in_package(tmp_path, monkeypatch):
     M.search_materials("ecoflex")
     assert "elastocard.usage" not in sys.modules
     assert list(tmp_path.iterdir()) == []
+
+
+def test_rate_limit_key_ignores_spoofed_forwarded_for(monkeypatch):
+    """N1: the client chooses the left part of X-Forwarded-For; only the hop(s) appended by trusted proxies count."""
+    def scope(xff, client="10.9.9.9"):
+        return {"headers": [(b"x-forwarded-for", xff.encode())], "client": (client, 1234)}
+
+    monkeypatch.setattr(hosted, "TRUSTED_PROXIES", 1)
+    assert hosted._client_address(scope("1.1.1.1, 203.0.113.7")) == "203.0.113.7"
+    assert hosted._client_address(scope("6.6.6.6, 7.7.7.7, 203.0.113.7")) == "203.0.113.7"
+    monkeypatch.setattr(hosted, "TRUSTED_PROXIES", 2)
+    assert hosted._client_address(scope("6.6.6.6, 203.0.113.7, 10.0.0.2")) == "203.0.113.7"
+    assert hosted._client_address(scope("203.0.113.7")) == "10.9.9.9"  # fewer hops than proxies: socket peer
+    monkeypatch.setattr(hosted, "TRUSTED_PROXIES", 0)
+    assert hosted._client_address(scope("1.1.1.1, 203.0.113.7")) == "10.9.9.9"  # header ignored
+
+
+def test_spoofed_forwarded_for_is_rate_limited(monkeypatch):
+    monkeypatch.setattr(hosted, "TRUSTED_PROXIES", 1)
+    app = hosted.LimitMiddleware(hosted.build_app().app, hosted.RateLimiter(per_client=5, total=1000))
+    with TestClient(app) as c:
+        codes = [c.get("/api/v1/search_materials", params={"query": "x"},
+                       headers={"x-forwarded-for": f"198.51.100.{i}, 203.0.113.7"}).status_code for i in range(8)]
+    assert codes.count(429) == 3

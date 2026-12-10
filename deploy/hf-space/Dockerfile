@@ -4,7 +4,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-    PORT=7860 ELASTOCARD_STATS_FILE=/data/elastocard-usage.json
+    PORT=7860 ELASTOCARD_STATS_FILE=/data/elastocard-usage.json \
+    ELASTOCARD_TRUSTED_PROXIES=1
 
 # Spaces run the container as uid 1000
 RUN useradd -m -u 1000 user && mkdir -p /data && chown user /data
