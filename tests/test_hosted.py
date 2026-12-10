@@ -1,0 +1,100 @@
+"""Hosted MCP endpoint (streamable HTTP): protocol round trip, limits, rate limit."""
+import json
+
+import numpy as np
+import pytest
+
+pytest.importorskip("mcp")
+pytest.importorskip("httpx")
+pytest.importorskip("yaml")
+
+from starlette.testclient import TestClient  # noqa: E402
+
+from elastocard import hosted, nominal_stress  # noqa: E402
+
+H = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+     "mcp-protocol-version": "2025-06-18"}
+
+
+def rpc(client, method, params=None, id=1, headers=None):
+    r = client.post("/mcp", headers={**H, **(headers or {})},
+                    content=json.dumps({"jsonrpc": "2.0", "id": id, "method": method, "params": params or {}}))
+    return r
+
+
+INIT = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "pytest-agent", "version": "1"}}
+
+
+@pytest.fixture()
+def client():
+    with TestClient(hosted.build_app()) as c:
+        yield c
+
+
+def test_landing_and_health(client):
+    assert client.get("/healthz").text == "ok"
+    t = client.get("/").text
+    assert "/mcp" in t and "pip install" in t
+
+
+def test_mcp_roundtrip(client):
+    r = rpc(client, "initialize", INIT)
+    assert r.status_code == 200 and r.json()["result"]["serverInfo"]["name"] == "elastocard"
+    tools = rpc(client, "tools/list", id=2).json()["result"]["tools"]
+    names = {t["name"] for t in tools}
+    assert {"search_materials", "get_card", "fit_curves", "export_card", "check_stability"} <= names
+    fit_desc = next(t for t in tools if t["name"] == "fit_curves")["description"]
+    assert "hosted server" in fit_desc
+    r = rpc(client, "tools/call", {"name": "search_materials", "arguments": {"query": "treloar"}}, id=3)
+    text = r.json()["result"]["content"][0]["text"]
+    assert "natural-rubber-treloar-1944" in text
+
+
+def test_hosted_fit_and_limits(client):
+    lam = np.linspace(1.05, 3.0, 12)
+    P = nominal_stress("neo_hookean", [0.2], "uniaxial", lam)
+    args = {"curves": [{"mode": "uniaxial", "stretch": list(lam), "stress": list(P)}], "model": "neo_hookean"}
+    r = rpc(client, "tools/call", {"name": "fit_curves", "arguments": args})
+    out = json.loads(r.json()["result"]["content"][0]["text"])
+    assert out["params"]["C10"] == pytest.approx(0.2, rel=1e-6)
+    big = {"curves": [{"mode": "uniaxial", "stretch": [1.1] * 300, "stress": [0.1] * 300}]}
+    out = json.loads(rpc(client, "tools/call", {"name": "fit_curves", "arguments": big}).json()
+                     ["result"]["content"][0]["text"])
+    assert "at most" in out["error"] and "points" in out["error"]
+
+
+def test_fit_timeout_kills_child():
+    lam = np.linspace(1.05, 3.0, 12)
+    c = [{"mode": "uniaxial", "stretch": list(lam), "stress": list(nominal_stress("yeoh", [0.2, 0.01, 1e-4],
+                                                                                  "uniaxial", lam))}]
+    out = hosted.run_fit_limited(c, model="auto", timeout=0.01)
+    assert "longer than the hosted limit" in out["error"]
+
+
+def test_body_limit(client):
+    r = client.post("/mcp", headers=H, content=b"x" * (hosted.MAX_BODY + 1))
+    assert r.status_code == 413
+
+
+def test_rate_limiter():
+    rl = hosted.RateLimiter(per_client=3, total=5)
+    assert all(rl.allow("a", now=0.0) for _ in range(3))
+    assert not rl.allow("a", now=1.0)
+    assert rl.allow("b", now=1.0) and rl.allow("b", now=1.0)
+    assert not rl.allow("c", now=1.0)  # global limit
+    assert rl.allow("a", now=61.5)  # window passed
+    assert rl.key("10.0.0.1") != "10.0.0.1" and len(rl.key("10.0.0.1")) == 16  # only salted hashes are kept
+    assert hosted.RateLimiter().key("10.0.0.1") != rl.key("10.0.0.1")  # per-process salt
+
+
+def test_rest_api(client):
+    r = client.get("/api/v1/search_materials", params={"query": "treloar"})
+    assert r.status_code == 200 and r.json()[0]["id"] == "natural-rubber-treloar-1944"
+    r = client.get("/api/v1/get_card", params={"material_id": "natural-rubber-treloar-1944", "format": "lsdyna"})
+    assert r.status_code == 200 and "*MAT" in r.json()["card"]
+    r = client.post("/api/v1/check_stability", json={"model": "mooney_rivlin2", "params": {"C10": 0.3, "C01": -0.1}})
+    assert r.status_code == 200 and "modes" in r.json()
+    r = client.post("/api/v1/export_card", json={"model": "ogden1", "params": {"mu": 1}, "format": "abaqus"})
+    assert r.status_code == 400 and r.json()["parameter_names"] == ["mu1", "alpha1"]
+    assert client.post("/api/v1/fit_curves", content=b"[1, 2]").status_code == 400
+    assert client.post("/api/v1/fit_curves", json={"nope": 1}).status_code == 400
