@@ -63,3 +63,41 @@ def test_stdio_roundtrip():
     assert names == sorted(["search_materials", "get_card", "fit_curves", "export_card", "check_stability"])
     text = "".join(getattr(c, "text", "") for c in res.content)
     assert "natural-rubber-treloar-1944" in text
+
+
+def _examples(doc):
+    """The JSON objects after 'Example' / 'Examples' in a tool description."""
+    i = doc.index("Example")
+    out, depth, start = [], 0, None
+    for k, ch in enumerate(doc[i:], i):
+        if ch == "{":
+            depth += 1
+            start = k if depth == 1 else start
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                out.append(json.loads(" ".join(doc[start:k + 1].split())))
+        elif ch == "." and depth == 0 and doc[k + 1:k + 2] in ("\n", " ") and out:
+            break
+    return out
+
+
+def test_description_examples_run():
+    """Every example input in the tool descriptions is valid and runs without an error."""
+    for f in S.TOOLS:
+        ex = _examples(f.__doc__)
+        assert ex, f.__name__
+        for args in ex:
+            out = f(**args)
+            assert not (isinstance(out, dict) and "error" in out), (f.__name__, args, out)
+
+
+def test_tool_annotations():
+    import asyncio
+
+    tools = asyncio.run(S.build_server().list_tools())
+    assert len(tools) == 5
+    for t in tools:
+        a = t.annotations
+        assert a.read_only_hint is True and a.destructive_hint is False and a.open_world_hint is False
+        assert t.title and len(t.name) <= 64

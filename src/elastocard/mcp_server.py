@@ -18,12 +18,16 @@ from .models import MODELS, MODES, get_model
 from .stability import check_stability as _check
 
 INSTRUCTIONS = (
-    "elastocard fits hyperelastic material models (rubber, silicone, TPU, gels) to test data and writes material "
-    "cards for FE solvers (Abaqus, Ansys MAPDL, COMSOL, LS-DYNA, CalculiX, FEBio). Typical flows: (1) find a "
-    "material with search_materials, then get_card for the user's solver; (2) the user has stress-strain test "
-    "data: fit_curves, then export_card with the returned model and params. Always pass on the warnings, the "
-    "Drucker stable ranges and the card header's 'format status' to the user. Stresses are nominal "
-    "(force / undeformed area); stretch = 1 + engineering strain; units are whatever the data used (library: MPa)."
+    "elastocard makes material cards for rubber-like materials (rubber, silicone, TPU, foam, gel) for FE solvers: "
+    "Abaqus, Ansys MAPDL, COMSOL, LS-DYNA, CalculiX, FEBio. Pick the flow from what the user has: "
+    "(1) only a material name (e.g. 'Ecoflex 00-30', 'Dragon Skin', 'natural rubber') -> search_materials, then "
+    "get_card(id, format); "
+    "(2) their own stress-strain test data -> fit_curves (model='auto'), then export_card(model, params, format) "
+    "with the returned model and params; "
+    "(3) parameters from a paper or datasheet -> check_stability first, then export_card. "
+    "Stress is nominal (force / undeformed area), negative in compression; stretch = 1 + engineering strain; "
+    "units are those of the data (library: MPa). Always pass on to the user: the warnings, the Drucker-stable "
+    "stretch ranges, the card header's 'format status' line, and for library data the citation and attribution."
 )
 
 MODEL_NAMES = sorted(MODELS)
@@ -31,13 +35,16 @@ MODEL_NAMES = sorted(MODELS)
 
 def search_materials(query: str = "", material_class: Optional[str] = None,
                      min_grade: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Search the elastocard material library (openly licensed test data with fitted, solver-checked cards).
+    """Find a rubber, silicone, TPU, foam or gel in the open material library and see which ready-made cards exist.
 
-    Use this when the user names a material (e.g. "Ecoflex 00-30", "natural rubber", "TPU", "silicone",
-    "hydrogel") or asks for typical rubber properties. Returns one summary per entry: id, name, class, data
-    grade (A = three deformation modes, B = uniaxial with replicates, C = see caveats), test modes, licence,
-    recommended model and card status. All words of ``query`` must match (case-insensitive). Pass an empty
-    query to list everything. Follow up with get_card(id, format).
+    Use when the user names a material or a product ("Ecoflex 00-30", "Dragon Skin 30", "natural rubber",
+    "TPU", "PU foam") or wants typical properties, and has NO test data of their own (with data: fit_curves).
+    All words of ``query`` must match (case-insensitive); an empty query lists everything.
+    ``material_class``: e.g. "silicone", "TPU", "foam", "hydrogel", "natural rubber".
+    ``min_grade``: "A" (three deformation modes), "B" (one mode, replicates) or "C" (caveats).
+    Examples: {"query": "ecoflex 00-30"}; {"query": "", "material_class": "foam"}.
+    Returns per entry: id, name, class, grade, test modes, licence, recommended model, card status. Several labs
+    can have the same product (their moduli differ by up to ~1.6x): show the options. Next: get_card(id, format).
     """
     from .library import search
 
@@ -46,14 +53,17 @@ def search_materials(query: str = "", material_class: Optional[str] = None,
 
 def get_card(material_id: str, format: str, model: Optional[str] = None, subset: Optional[str] = None,
              bulk_modulus: Optional[float] = None) -> Dict[str, Any]:
-    """Get a ready-to-paste material card for a library material in one FE solver's input format.
+    """Get a ready-to-paste FE material card (Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX, FEBio) for a library material.
 
-    ``material_id``: an id from search_materials. ``format``: one of abaqus, ansys, comsol, lsdyna, calculix,
-    febio. ``model``: leave empty for the recommended (Drucker-stable) fit; or name another fitted model.
-    ``subset``: only for entries fitted per subset (e.g. "tension" / "compression"). ``bulk_modulus``:
-    optional, same stress unit as the card (default 1000 x initial shear modulus).
-    Returns the card text plus the fit errors, stability ranges, source citation and licence attribution
-    (the attribution must be kept when the data are reused).
+    Use after search_materials, with the entry ``material_id`` and the user's solver as ``format``
+    (abaqus, ansys, comsol, lsdyna, calculix, febio). ``model``: leave empty for the recommended fit, or name
+    another fitted one. ``subset``: only for entries fitted separately per subset ("tension" / "compression");
+    the error message lists them. ``bulk_modulus``: optional, in the card's stress unit (default 1000 x the
+    initial shear modulus).
+    Examples: {"material_id": "ecoflex-00-30-roels2025", "format": "abaqus"};
+    {"material_id": "ecoflex-00-10-clemente2024", "format": "lsdyna", "subset": "compression"}.
+    Returns the card text, fit errors, Drucker-stable ranges, warnings, caveats, citation and licence
+    attribution (keep the attribution when the data are reused).
     """
     from .library import get_card as _gc, load_entry
 
@@ -77,16 +87,23 @@ def get_card(material_id: str, format: str, model: Optional[str] = None, subset:
 
 
 def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "absolute") -> Dict[str, Any]:
-    """Fit a hyperelastic model to the user's stress-strain test curves.
+    """Fit a hyperelastic material model to the user's OWN stress-strain test data (uniaxial tension or compression, equibiaxial, pure shear).
 
-    ``curves``: list of {"mode": "uniaxial" | "equibiaxial" | "pure_shear", "stretch": [...] or
-    "strain": [...] (engineering strain), "stress": [...] (nominal stress, any unit; negative in compression), optional "stress_measure": "nominal" |
-    "true" (true is converted with P = sigma/lambda), optional "stress_unit": "MPa" etc. (plausibility check)}.
-    Compression is "uniaxial" with stretch < 1. ``model``: one of neo_hookean, mooney_rivlin2, mooney_rivlin3,
-    mooney_rivlin5, yeoh, ogden1, ogden2, ogden3, arruda_boyce, gent, or "auto" to fit all and return the
-    best Drucker-stable one plus a ranking. ``error``: "absolute" (relative to each curve's maximum; robust)
-    or "relative" (pointwise). Returns params (Abaqus convention), per-curve errors, Drucker stable ranges and
-    warnings. Then call export_card(model, params, format).
+    Use when the user has measured curves (a table, CSV or numbers) and needs model parameters or an FE card;
+    follow with export_card(model, params, format). Without data, use search_materials instead.
+    ``curves``: list of {"mode": "uniaxial" | "equibiaxial" | "pure_shear", "strain": [...] (engineering
+    strain) or "stretch": [...], "stress": [...]}, optional "stress_measure": "nominal" (default) | "true"
+    (converted with P = sigma / stretch), optional "stress_unit": "MPa" | "kPa" | ... (enables a plausibility
+    check). Compression is "uniaxial" with negative strain and negative stress. Strain in percent must be
+    divided by 100 first.
+    ``model``: "auto" (default: fits all incompressible models and recommends the simplest stable one that
+    matches the data, including the initial stiffness) or one of neo_hookean, mooney_rivlin2, mooney_rivlin3,
+    mooney_rivlin5, yeoh, ogden1, ogden2, ogden3, arruda_boyce, gent; for compressible foams hyperfoam1-3.
+    ``error``: "absolute" (relative to each curve's maximum; default) or "relative" (pointwise).
+    Example: {"curves": [{"mode": "uniaxial", "strain": [0.1, 0.5, 1.0, 2.0],
+    "stress": [0.05, 0.2, 0.36, 0.7], "stress_unit": "MPa"}]}.
+    Returns params (Abaqus convention), per-curve errors, Drucker-stable ranges, warnings, the ranking and
+    why other models were not recommended. If no model is recommended, say so and do not export a card.
     """
     return _fit_curves_impl(curves, model, error)
 
@@ -123,13 +140,16 @@ def export_card(model: str, params: Dict[str, float], format: str, bulk_modulus:
                 name: str = "RUBBER", units: str = "consistent units (stress unit of the input data)",
                 prony_g: Optional[List[float]] = None, prony_tau: Optional[List[float]] = None,
                 basis: str = "long_term") -> Dict[str, Any]:
-    """Write a material card for given model parameters (e.g. the output of fit_curves).
+    """Write an FE material card (Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX, FEBio) from given hyperelastic model parameters.
 
-    ``params`` are in the Abaqus/CalculiX convention (as fit_curves returns them); the card is converted to
-    the target code's convention and states the conversion, units, manual reference and verification status
-    in its header. ``format``: abaqus, ansys, comsol, lsdyna, calculix, febio. Optional Prony series:
-    normalized ``prony_g`` and ``prony_tau`` (g_inf = 1 - sum g); ``basis`` says whether the hyperelastic
-    params describe the long-term (equilibrium) or the instantaneous response.
+    Use after fit_curves (pass its ``model`` and ``params``), or for parameters from a paper or datasheet (check
+    them first with check_stability). ``params`` use the Abaqus/CalculiX convention; the card is converted to
+    the target code and its header states the conversion, units, manual reference and verification status.
+    ``format``: abaqus, ansys, comsol, lsdyna, calculix, febio. ``units``: e.g. "MPa, mm, s" (COMSOL unit tags
+    follow it). Optional viscoelasticity: normalized Prony terms ``prony_g`` and ``prony_tau`` (g_inf = 1 - sum
+    g); ``basis``: "long_term" or "instantaneous" (which response the hyperelastic params describe).
+    Example: {"model": "ogden1", "params": {"mu1": 0.03, "alpha1": 2.5}, "format": "abaqus", "units": "MPa, mm, s"}.
+    Returns the card text and the Drucker-stable ranges.
     """
     from .prony import PronyResult
 
@@ -154,11 +174,14 @@ def export_card(model: str, params: Dict[str, float], format: str, bulk_modulus:
 
 def check_stability(model: str, params: Dict[str, float], stretch_min: float = 0.1,
                     stretch_max: float = 10.0) -> Dict[str, Any]:
-    """Drucker stability of a hyperelastic model in uniaxial, equibiaxial and pure-shear tension/compression.
+    """Check whether hyperelastic parameters are physically stable (Drucker) in tension, compression, biaxial and shear.
 
-    Use before trusting any parameter set (e.g. from a datasheet or a paper). ``params`` in the Abaqus
-    convention, e.g. {"C10": 0.3, "C01": 0.05} for mooney_rivlin2 or {"mu1":..,"alpha1":..} for ogden1.
-    Returns, per mode, the stable stretch interval around 1 and whether the whole range is stable.
+    Use before trusting a parameter set from a paper, a datasheet or another tool: an unstable Mooney-Rivlin or
+    Ogden set makes FE runs fail far from the test data. ``params`` in the Abaqus convention; the answer lists
+    ``parameter_names`` if they are wrong. Examples: {"model": "mooney_rivlin2", "params": {"C10": 0.3,
+    "C01": -0.05}}; {"model": "ogden1", "params": {"mu1": 0.4, "alpha1": 2.0}, "stretch_max": 5}.
+    Returns per mode (uniaxial, equibiaxial, pure_shear) the stable stretch interval around 1 and whether the
+    whole range stretch_min..stretch_max is stable, plus the initial shear modulus.
     """
     m = get_model(model)
     rep = _check(m, [params[k] for k in m.params], lam_min=stretch_min, lam_max=stretch_max)
@@ -169,6 +192,18 @@ def check_stability(model: str, params: Dict[str, float], stretch_min: float = 0
 
 
 TOOLS = [search_materials, get_card, fit_curves, export_card, check_stability]
+
+# human titles; every tool only reads the library or computes: read-only, not destructive, closed world
+TITLES = {"search_materials": "Search material library", "get_card": "Get material card from library",
+          "fit_curves": "Fit model to test data", "export_card": "Export material card",
+          "check_stability": "Check material stability"}
+
+
+def annotations(name: str):
+    from mcp.types import ToolAnnotations
+
+    return ToolAnnotations(title=TITLES[name], read_only_hint=True, destructive_hint=False, idempotent_hint=True,
+                           open_world_hint=False)
 
 
 def friendly(f):
@@ -226,7 +261,7 @@ def build_server(hosted: bool = False, wrap=None):
         if hosted and f is fit_curves:
             f = _hosted_fit_curves
         f = friendly(f)
-        srv.tool()(wrap(name, f) if wrap else f)
+        srv.tool(name=name, title=TITLES[name], annotations=annotations(name))(wrap(name, f) if wrap else f)
     return srv
 
 
