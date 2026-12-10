@@ -1,8 +1,10 @@
 """Anonymous, aggregate usage counters for the HOSTED server only (elastocard.hosted).
 
-Counted per UTC day: calls and errors per tool, and the client name an MCP client sends in its
-``initialize`` message (e.g. "claude-ai", "cursor"; REST calls count as "http-api"). Nothing else:
-no IP addresses, no request contents, no results, no user identifiers. The counts are served at /stats.
+Counted per UTC day: calls and errors per tool, and which known MCP client connected: the
+``clientInfo.name`` of the ``initialize`` message is matched against an allowlist (CLIENTS) and only the
+fixed label is stored ("claude", "cursor", ...); any other name counts as "other", so no client-chosen
+text is ever stored or published. REST calls count as "http-api". Nothing else: no IP addresses, no
+request contents, no results, no user identifiers. The counts are served at /stats.
 
 The pip package never imports this module except through ``elastocard-mcp --http``: a local install
 sends and stores nothing.
@@ -18,14 +20,40 @@ import threading
 import time
 from pathlib import Path
 
-MAX_CLIENT_NAMES_PER_DAY = 50
-_NAME = re.compile(r"[^A-Za-z0-9 ._+/-]")
+_NORM = re.compile(r"[^a-z0-9]")
+
+# label -> name prefixes, matched on the normalized name (lower case, letters and digits only); first match
+# wins, so more specific entries come first. Exact matches are marked with a trailing "$".
+CLIENTS = [
+    ("claude-code", ("claudecode",)),
+    ("claude", ("claude", "anthropic")),
+    ("chatgpt", ("chatgpt", "openai")),
+    ("cursor", ("cursor",)),
+    ("windsurf", ("windsurf", "codeium")),
+    ("vscode", ("visualstudiocode", "vscode", "githubcopilot", "copilot")),
+    ("roo-code", ("roocode", "roocline")),
+    ("cline", ("cline",)),
+    ("continue", ("continue",)),
+    ("zed", ("zed",)),
+    ("goose", ("goose",)),
+    ("gemini", ("gemini",)),
+    ("librechat", ("librechat",)),
+    ("mcp-inspector", ("mcpinspector", "inspector")),
+    ("python-sdk", ("mcp$", "mcppython", "pythonmcp")),
+    ("typescript-sdk", ("mcptypescript", "typescriptmcp", "mcpjs")),
+    ("http-api", ("httpapi$",)),
+]
+LABELS = {label for label, _ in CLIENTS} | {"other"}
 
 
-def clean_client_name(name) -> str:
-    """Client names are free text chosen by the client software: keep a short, plain form only."""
-    s = _NAME.sub("", str(name or "")).strip()[:48]
-    return s or "unknown"
+def client_label(name) -> str:
+    """The allow-listed label for a client name, else "other". Never returns client-chosen text."""
+    n = _NORM.sub("", str(name or "").lower())
+    for label, prefixes in CLIENTS:
+        for p in prefixes:
+            if (n == p[:-1]) if p.endswith("$") else n.startswith(p):
+                return label
+    return "other"
 
 
 class UsageStats:
@@ -58,11 +86,9 @@ class UsageStats:
         self._maybe_flush()
 
     def count_client(self, name) -> None:
-        name = clean_client_name(name)
+        name = client_label(name)
         with self._lock:
             clients = self._day()["clients"]
-            if name not in clients and len(clients) >= MAX_CLIENT_NAMES_PER_DAY:
-                name = "other"
             clients[name] = clients.get(name, 0) + 1
         self._maybe_flush()
 
@@ -94,8 +120,9 @@ class UsageStats:
                 errors += t["errors"]
         return {"since": self.data["since"], "calls_total": sum(by_day.values()), "errors_total": errors,
                 "calls_by_tool": by_tool, "calls_by_day": by_day, "days": days,
-                "privacy": "aggregate counts only: calls and errors per tool and day, and MCP client names; "
-                           "no IP addresses, no request contents, no results"}
+                "privacy": "aggregate counts only: calls and errors per tool and day, and which known MCP client "
+                           "connected (fixed labels; anything else is 'other'); no IP addresses, no request "
+                           "contents, no results"}
 
     def flush(self) -> None:
         if not self.path:

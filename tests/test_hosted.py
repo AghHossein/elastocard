@@ -101,7 +101,7 @@ def test_rest_api(client):
 
 
 def test_usage_counters(tmp_path):
-    from elastocard.usage import UsageStats, clean_client_name
+    from elastocard.usage import LABELS, UsageStats
 
     stats = UsageStats(tmp_path / "usage.json", flush_every=0.0)
     with TestClient(hosted.build_app(stats=stats)) as c:
@@ -114,12 +114,12 @@ def test_usage_counters(tmp_path):
     assert s["calls_total"] == 3 and s["errors_total"] == 1
     assert s["calls_by_tool"] == {"search_materials": 2, "get_card": 1}
     (day,) = s["days"].values()
-    assert day["clients"] == {"pytest-agentscript": 1, "http-api": 1}
+    assert day["clients"] == {"other": 1, "http-api": 1}  # unknown client names are never echoed
     text = (tmp_path / "usage.json").read_text(encoding="utf-8")
-    for leak in ("treloar", "secret-material-name", "nope", "127.0.0.1", "testclient"):
+    for leak in ("treloar", "secret-material-name", "nope", "127.0.0.1", "testclient", "pytest-agent"):
         assert leak not in text  # no inputs and no addresses are stored
     assert UsageStats(tmp_path / "usage.json").snapshot()["calls_total"] == 3  # persisted
-    assert clean_client_name("") == "unknown" and len(clean_client_name("x" * 500)) == 48
+    assert set(day["clients"]) <= LABELS
 
 
 def test_no_telemetry_in_package(tmp_path, monkeypatch):
@@ -158,3 +158,21 @@ def test_spoofed_forwarded_for_is_rate_limited(monkeypatch):
         codes = [c.get("/api/v1/search_materials", params={"query": "x"},
                        headers={"x-forwarded-for": f"198.51.100.{i}, 203.0.113.7"}).status_code for i in range(8)]
     assert codes.count(429) == 3
+
+
+def test_stats_client_names_allowlist(tmp_path):
+    """N2: /stats never echoes client-chosen text; only known client names, everything else is 'other'."""
+    from elastocard.usage import UsageStats, client_label
+
+    assert client_label("claude-ai") == "claude" and client_label("Claude Code") == "claude-code"
+    assert client_label("Visual Studio Code") == "vscode" and client_label("cursor-vscode") == "cursor"
+    assert client_label("mcp") == "python-sdk" and client_label("MCP Inspector") == "mcp-inspector"
+    assert client_label("Visit spam.example/buy SECRETMARKER-4711") == "other"
+    assert client_label("claudefan spam") == "other" or client_label("claudefan spam") == "claude"
+    stats = UsageStats(tmp_path / "u.json", flush_every=0.0)
+    for n in ("Visit spam.example/buy SECRETMARKER-4711", "Jane Doe's client", "claude-ai", "cursor"):
+        stats.count_client(n)
+    day = next(iter(stats.snapshot()["days"].values()))
+    assert day["clients"] == {"other": 2, "claude": 1, "cursor": 1}
+    text = (tmp_path / "u.json").read_text(encoding="utf-8")
+    assert "SECRETMARKER" not in text and "Jane" not in text
