@@ -44,9 +44,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install CalculiX
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: ccx
+          create-args: -c conda-forge calculix=2.24
+          init-shell: none
+      - name: Locate CalculiX
         run: |
-          "$CONDA/bin/conda" create -y -q -p "$RUNNER_TEMP/ccx" --override-channels -c conda-forge calculix=2.24
-          CCX="$(ls "$RUNNER_TEMP"/ccx/bin/ccx* | head -1)"
+          CCX="$(ls "$MAMBA_ROOT_PREFIX"/envs/ccx/bin/ccx* | head -1)"
+          test -x "$CCX"
           "$CCX" -v || true
           echo "CCX=$CCX" >> "$GITHUB_ENV"
       - name: Install
