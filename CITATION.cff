@@ -10,7 +10,7 @@ repository-code: "https://github.com/AghHossein/elastocard"
 url: "https://github.com/AghHossein/elastocard"
 license: Apache-2.0
 version: 0.1.0
-date-released: "2026-12-31"  # set on release
+date-released: "2026-12-21"
 keywords:
   - hyperelasticity
   - material model

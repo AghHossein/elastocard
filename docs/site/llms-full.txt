@@ -118,15 +118,15 @@ elastocard fits hyperelastic and viscoelastic models to your stress–strain dat
 - **Check:** error per test mode, and Drucker stability over stretch 0.1–10 in all three modes, not only where you have data. When a fit rests on a single mode, elastocard shows how far models that fit it about equally well differ in the other modes, and names the one extra test that separates them most. For Treloar's natural rubber with only the uniaxial curve: "equibiaxial at stretch 1.5: 0.36 to 5.3 MPa depending on the model" (measured: 0.55). This is the range of the models compared, not a bound.
 - **Export:** Abaqus (`*HYPERELASTIC`, `*HYPERFOAM`, `*VISCOELASTIC`), Ansys MAPDL (`TB,HYPER`, `TB,PRONY`), COMSOL (parameter file with unit tags), LS-DYNA (`*MAT_HYPERELASTIC_RUBBER`, `*MAT_OGDEN_RUBBER`), CalculiX, FEBio. Each card header names the manual section it follows, the conversion applied, the units, the Drucker-stable range and how far the format has been verified (table below).
 - **Verify:** for CalculiX, `elastocard check` runs the exported card on one element (uniaxial, equibiaxial, pure shear; tension and compression) and compares the stress with the fit. All supported models and all library cards agree to better than 0.1 %.
-- **Library:** 30 entries from five open datasets (natural rubber, silicones, TPU, two foams, hydrogel) with source, licence and data quality grade, installed with the package. See [library/](library/).
-- **MCP server:** `search_materials`, `get_card`, `fit_curves`, `export_card`, `check_stability` (`pip install -e ".[mcp]"`, then run `elastocard-mcp` over stdio).
+- **Library:** 30 entries from five open datasets (natural rubber, silicones, TPU, two foams, hydrogel) with source, licence and data quality grade, installed with the package. See [library/](https://github.com/AghHossein/elastocard/tree/main/library/).
+- **MCP server:** `search_materials`, `get_card`, `fit_curves`, `export_card`, `check_stability` (`pip install "elastocard[mcp]"`, then run `elastocard-mcp` over stdio).
 
 Apache-2.0. Python ≥ 3.10. The core needs only numpy and scipy.
 
 ## 30-second example
 
 ```bash
-pip install -e ".[library]"
+pip install "elastocard[library]"
 ```
 
 ```python
@@ -191,9 +191,9 @@ With `-m all`, every model is fitted and compared on error and stability, and th
 - **Grade B:** one mode, with replicate specimens.
 - **Grade C:** one mode, with caveats. Read the entry before use.
 
-All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources listed in [docs/datasets.md](docs/datasets.md). Product names only identify the tested material. They imply no endorsement by the manufacturer and no affiliation with it. Batch, cure and test rate change the result, so treat each card as "this lab, this batch" and use your own tests for design decisions. The library shows how large this is: for the same grade, the initial shear modulus differs between labs by up to about 1.6x (Ecoflex 00-30: 0.035–0.054 MPa in three labs; Dragon Skin 30: 0.28–0.46 MPa). Entries whose tension and compression data give inconsistent moduli (most Clemente et al. entries) have separate tension and compression cards instead of one joint card.
+All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources listed in [docs/datasets.md](https://github.com/AghHossein/elastocard/blob/main/docs/datasets.md). Product names only identify the tested material. They imply no endorsement by the manufacturer and no affiliation with it. Batch, cure and test rate change the result, so treat each card as "this lab, this batch" and use your own tests for design decisions. The library shows how large this is: for the same grade, the initial shear modulus differs between labs by up to about 1.6x (Ecoflex 00-30: 0.035–0.054 MPa in three labs; Dragon Skin 30: 0.28–0.46 MPa). Entries whose tension and compression data give inconsistent moduli (most Clemente et al. entries) have separate tension and compression cards instead of one joint card.
 
-**Contributing data:** if you have openly licensed curves (CC BY or CC0), open an issue or a pull request following [library/README.md](library/README.md).
+**Contributing data:** if you have openly licensed curves (CC BY or CC0), open an issue or a pull request following [library/README.md](https://github.com/AghHossein/elastocard/blob/main/library/README.md).
 
 ## Verification status of the export formats
 
@@ -209,7 +209,7 @@ All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources liste
 If you have Abaqus, LS-DYNA or FEBio, running `elastocard export <format> --entry natural-rubber-treloar-1944` through a one-element test and reporting the result is the most useful contribution right now.
 
 ## Status
-v0.1.0 (first public release, in preparation): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
+v0.1.0 (first public release): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](https://github.com/AghHossein/elastocard/blob/main/CHANGELOG.md).
 
 ## Licence and citation
 Code: Apache-2.0. Library data: from the original authors under their licences (CC BY 4.0; the NIST foam entry under the NIST data licence, public domain in the US); each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.
