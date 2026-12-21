@@ -564,10 +564,12 @@ class Selection:
     rule: str = ""
     mu0_data: float | None = None  # small-strain shear modulus estimated from the data (None: not checked)
     warnings: List[str] = field(default_factory=list)
+    mode_spread: object | None = None  # elastocard.spread.ModeSpread when the data cover one mode only
 
     def to_dict(self) -> dict:
         return {"recommended": self.recommended, "rule": self.rule, "excluded": self.excluded,
                 "skipped": self.skipped, "mu0_data": self.mu0_data, "warnings": self.warnings,
+                "mode_spread": self.mode_spread.to_dict() if self.mode_spread else None,
                 "ranking": [{"model": r.model, "rms_error": mean_rms(r), "fully_stable": r.stability.stable,
                              "n_params": len(r.params), "eligible": r.model not in self.excluded}
                             for r in self.results]}
@@ -665,6 +667,10 @@ def fit_and_select(curves, models: Sequence[str] | None = None, **kw) -> Selecti
             skipped[name] = f"fit failed: {ex}"
     sel = select_model(res, curves=curves)
     sel.skipped = skipped
+    if res and not kw.get("fixed"):
+        from .spread import mode_spread
+
+        sel.mode_spread = mode_spread(curves, res, error=kw.get("error", "absolute"))
     return sel
 
 

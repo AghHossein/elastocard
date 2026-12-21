@@ -7,6 +7,7 @@ import sys
 
 from .fit import fit, fit_and_select
 from .io import load_csv
+from .spread import mode_spread
 
 
 def _curves(args):
@@ -19,6 +20,14 @@ def _curves(args):
         out.append(load_csv(path, mode, x=args.x, stress_scale=args.stress_scale,
                             stress_measure=args.stress, stress_unit=args.stress_unit))
     return out
+
+
+def _print_spread(spread):
+    if spread:
+        first, *rest = spread.lines()
+        print(f"\nWARNING: {first}")
+        for line in rest:
+            print(f"  {line}")
 
 
 def main(argv=None):
@@ -138,7 +147,12 @@ def _main(argv=None):
         curves = _curves(args)
         if args.model != "all":
             res = fit(curves, args.model, error=args.error)
-            print(json.dumps([res.to_dict()], indent=2) if args.json else res.summary())
+            spread = mode_spread(curves, [res], error=args.error)
+            if args.json:
+                print(json.dumps([{**res.to_dict(), "mode_spread": spread.to_dict() if spread else None}], indent=2))
+                return
+            print(res.summary())
+            _print_spread(spread)
             return
         sel = fit_and_select(curves, error=args.error)
         if args.json:
@@ -152,6 +166,7 @@ def _main(argv=None):
             print(f"not recommended {m}: {why}")
         for w in sel.warnings:
             print(f"WARNING: {w}")
+        _print_spread(sel.mode_spread)
         print(f"\nrule: {sel.rule}")
         print(f"RECOMMENDED: {sel.recommended}" if sel.recommended else
               "RECOMMENDED: none - no fit meets the rule; get more data or more test modes")

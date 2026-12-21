@@ -15,6 +15,7 @@ from .export import FORMATS, SUPPORT, UnsupportedModel
 from .export import export_card as _export
 from .fit import TestCurve, fit, fit_and_select
 from .models import MODELS, MODES, get_model
+from .spread import mode_spread
 from .stability import check_stability as _check
 
 INSTRUCTIONS = (
@@ -104,9 +105,18 @@ def fit_curves(curves: List[Dict[str, Any]], model: str = "auto", error: str = "
     Example: {"curves": [{"mode": "uniaxial", "strain": [0.1, 0.5, 1.0, 2.0],
     "stress": [0.05, 0.2, 0.36, 0.7], "stress_unit": "MPa"}]}.
     Returns params (Abaqus convention), per-curve errors, Drucker-stable ranges, warnings, the ranking and
-    why other models were not recommended. If no model is recommended, say so and do not export a card.
+    why other models were not recommended. With data from one mode only, "mode_spread" gives how far models that fit
+    about equally well differ in the other modes, and the one extra test to do: tell the user. If no model is recommended, say so and do not export a card.
     """
     return _fit_curves_impl(curves, model, error)
+
+
+def _with_spread(out: Dict[str, Any], spread) -> Dict[str, Any]:
+    """Single-mode data: add the spread of comparable models, also as a warning."""
+    if spread:
+        out["mode_spread"] = spread.to_dict()
+        out["warnings"] = list(out.get("warnings", [])) + ["; ".join(spread.lines())]
+    return out
 
 
 def _fit_curves_impl(curves, model="auto", error="absolute", candidates=None) -> Dict[str, Any]:
@@ -120,7 +130,8 @@ def _fit_curves_impl(curves, model="auto", error="absolute", candidates=None) ->
         else:
             return {"error": "each curve needs 'stretch' or 'strain'"}
     if model != "auto":
-        return fit(cs, model, error=error).to_dict()
+        r = fit(cs, model, error=error)
+        return _with_spread(r.to_dict(), mode_spread(cs, [r], error=error))
     sel = fit_and_select(cs, candidates or MODEL_NAMES, error=error)
     if not sel.results:
         return {"error": "no model could be fitted", "skipped": sel.skipped}
@@ -134,7 +145,7 @@ def _fit_curves_impl(curves, model="auto", error="absolute", candidates=None) ->
     out.update({k: v for k, v in sel.to_dict().items()
                 if k in ("excluded", "skipped", "ranking", "recommended", "mu0_data")})
     out["warnings"] = list(out.get("warnings", [])) + sel.warnings
-    return out
+    return _with_spread(out, sel.mode_spread)
 
 
 def export_card(model: str, params: Dict[str, float], format: str, bulk_modulus: Optional[float] = None,
