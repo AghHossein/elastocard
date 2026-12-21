@@ -24,5 +24,5 @@ Install: `pip install "elastocard[mcp]"`, then run the MCP server `elastocard-mc
 
 ## Optional
 
-- [llms-full.txt](https://aghhossein.github.io/elastocard/llms-full.txt): all of the above in one file
+- [llms-full.txt](https://github.com/AghHossein/elastocard/blob/main/docs/site/llms-full.txt): all of the above in one file
 - [Changelog](https://github.com/AghHossein/elastocard/blob/main/CHANGELOG.md)

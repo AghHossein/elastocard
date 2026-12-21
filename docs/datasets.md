@@ -31,7 +31,7 @@ Compiled 9 Dec 2026 for the elastocard library (v0.1), extended the same day for
 |---|---|
 | Wang (2020), PU foam sensor data, Zenodo 4134881 (CC-BY-4.0) | Force–displacement only; specimen geometry is only in the paywalled IEEE paper, so no stress can be computed. |
 | Skleničková et al. (2025), aliphatic PU foams, Zenodo 23689334 (CC-BY-4.0) | Tensile file holds summary values (modulus, strength), not curves. |
-| Marechal & Lindenroth, *Soft Robotics Materials Database* (GitHub; Zenodo 3931808) | ODbL-1.0 / DbCL-1.0: share-alike for derived databases, which conflicts with an Apache-2.0 library. Could be offered as a separate download with an ODbL notice; the Lead/user decides. |
+| Marechal & Lindenroth, *Soft Robotics Materials Database* (GitHub; Zenodo 3931808) | ODbL-1.0 / DbCL-1.0: share-alike for derived databases, which conflicts with an Apache-2.0 library. Could be offered as a separate download with an ODbL notice. |
 | HyperData.jl (Treloar, Yohsuke, Meunier, Mai sets) | Licence of the data files not verified. |
 | Kawabata et al. (1981), biaxial natural rubber | No openly licensed copy found. |
 | Vendor datasheets (Smooth-On and others) | Copyrighted; not reproduced. Product names appear only to identify the tested material. |

@@ -24,7 +24,7 @@ Install: `pip install "elastocard[mcp]"`, then run the MCP server `elastocard-mc
 
 ## Optional
 
-- [llms-full.txt](https://aghhossein.github.io/elastocard/llms-full.txt): all of the above in one file
+- [llms-full.txt](https://github.com/AghHossein/elastocard/blob/main/docs/site/llms-full.txt): all of the above in one file
 - [Changelog](https://github.com/AghHossein/elastocard/blob/main/CHANGELOG.md)
 
 
@@ -32,55 +32,74 @@ Install: `pip install "elastocard[mcp]"`, then run the MCP server `elastocard-mc
 
 ### search_materials(query: 'str' = '', material_class: 'Optional[str]' = None, min_grade: 'Optional[str]' = None) -> 'List[Dict[str, Any]]'
 
-Search the elastocard material library (openly licensed test data with fitted, solver-checked cards).
+Find a rubber, silicone, TPU, foam or gel in the open material library and see which ready-made cards exist.
 
-Use this when the user names a material (e.g. "Ecoflex 00-30", "natural rubber", "TPU", "silicone",
-"hydrogel") or asks for typical rubber properties. Returns one summary per entry: id, name, class, data
-grade (A = three deformation modes, B = uniaxial with replicates, C = see caveats), test modes, licence,
-recommended model and card status. All words of ``query`` must match (case-insensitive). Pass an empty
-query to list everything. Follow up with get_card(id, format).
+Use when the user names a material or a product ("Ecoflex 00-30", "Dragon Skin 30", "natural rubber",
+"TPU", "PU foam") or wants typical properties, and has NO test data of their own (with data: fit_curves).
+All words of ``query`` must match (case-insensitive); an empty query lists everything.
+``material_class``: e.g. "silicone", "TPU", "foam", "hydrogel", "natural rubber".
+``min_grade``: "A" (three deformation modes), "B" (one mode, replicates) or "C" (caveats).
+Examples: {"query": "ecoflex 00-30"}; {"query": "", "material_class": "foam"}.
+Returns per entry: id, name, class, grade, test modes, licence, recommended model, card status. Several labs
+can have the same product (their moduli differ by up to ~1.6x): show the options. Next: get_card(id, format).
 
 ### get_card(material_id: 'str', format: 'str', model: 'Optional[str]' = None, subset: 'Optional[str]' = None, bulk_modulus: 'Optional[float]' = None) -> 'Dict[str, Any]'
 
-Get a ready-to-paste material card for a library material in one FE solver's input format.
+Get a ready-to-paste FE material card (Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX, FEBio) for a library material.
 
-``material_id``: an id from search_materials. ``format``: one of abaqus, ansys, comsol, lsdyna, calculix,
-febio. ``model``: leave empty for the recommended (Drucker-stable) fit; or name another fitted model.
-``subset``: only for entries fitted per subset (e.g. "tension" / "compression"). ``bulk_modulus``:
-optional, same stress unit as the card (default 1000 x initial shear modulus).
-Returns the card text plus the fit errors, stability ranges, source citation and licence attribution
-(the attribution must be kept when the data are reused).
+Use after search_materials, with the entry ``material_id`` and the user's solver as ``format``
+(abaqus, ansys, comsol, lsdyna, calculix, febio). ``model``: leave empty for the recommended fit, or name
+another fitted one. ``subset``: only for entries fitted separately per subset ("tension" / "compression");
+the error message lists them. ``bulk_modulus``: optional, in the card's stress unit (default 1000 x the
+initial shear modulus).
+Examples: {"material_id": "ecoflex-00-30-roels2025", "format": "abaqus"};
+{"material_id": "ecoflex-00-10-clemente2024", "format": "lsdyna", "subset": "compression"}.
+Returns the card text, fit errors, Drucker-stable ranges, warnings, caveats, citation and licence
+attribution (keep the attribution when the data are reused).
 
 ### fit_curves(curves: 'List[Dict[str, Any]]', model: 'str' = 'auto', error: 'str' = 'absolute') -> 'Dict[str, Any]'
 
-Fit a hyperelastic model to the user's stress-strain test curves.
+Fit a hyperelastic material model to the user's OWN stress-strain test data (uniaxial tension or compression, equibiaxial, pure shear).
 
-``curves``: list of {"mode": "uniaxial" | "equibiaxial" | "pure_shear", "stretch": [...] or
-"strain": [...] (engineering strain), "stress": [...] (nominal stress, any unit; negative in compression), optional "stress_measure": "nominal" |
-"true" (true is converted with P = sigma/lambda), optional "stress_unit": "MPa" etc. (plausibility check)}.
-Compression is "uniaxial" with stretch < 1. ``model``: one of neo_hookean, mooney_rivlin2, mooney_rivlin3,
-mooney_rivlin5, yeoh, ogden1, ogden2, ogden3, arruda_boyce, gent, or "auto" to fit all and return the
-best Drucker-stable one plus a ranking. ``error``: "absolute" (relative to each curve's maximum; robust)
-or "relative" (pointwise). Returns params (Abaqus convention), per-curve errors, Drucker stable ranges and
-warnings. Then call export_card(model, params, format).
+Use when the user has measured curves (a table, CSV or numbers) and needs model parameters or an FE card;
+follow with export_card(model, params, format). Without data, use search_materials instead.
+``curves``: list of {"mode": "uniaxial" | "equibiaxial" | "pure_shear", "strain": [...] (engineering
+strain) or "stretch": [...], "stress": [...]}, optional "stress_measure": "nominal" (default) | "true"
+(converted with P = sigma / stretch), optional "stress_unit": "MPa" | "kPa" | ... (enables a plausibility
+check). Compression is "uniaxial" with negative strain and negative stress. Strain in percent must be
+divided by 100 first.
+``model``: "auto" (default: fits all incompressible models and recommends the simplest stable one that
+matches the data, including the initial stiffness) or one of neo_hookean, mooney_rivlin2, mooney_rivlin3,
+mooney_rivlin5, yeoh, ogden1, ogden2, ogden3, arruda_boyce, gent; for compressible foams hyperfoam1-3.
+``error``: "absolute" (relative to each curve's maximum; default) or "relative" (pointwise).
+Example: {"curves": [{"mode": "uniaxial", "strain": [0.1, 0.5, 1.0, 2.0],
+"stress": [0.05, 0.2, 0.36, 0.7], "stress_unit": "MPa"}]}.
+Returns params (Abaqus convention), per-curve errors, Drucker-stable ranges, warnings, the ranking and
+why other models were not recommended. If no model is recommended, say so and do not export a card.
 
 ### export_card(model: 'str', params: 'Dict[str, float]', format: 'str', bulk_modulus: 'Optional[float]' = None, name: 'str' = 'RUBBER', units: 'str' = 'consistent units (stress unit of the input data)', prony_g: 'Optional[List[float]]' = None, prony_tau: 'Optional[List[float]]' = None, basis: 'str' = 'long_term') -> 'Dict[str, Any]'
 
-Write a material card for given model parameters (e.g. the output of fit_curves).
+Write an FE material card (Abaqus, Ansys, COMSOL, LS-DYNA, CalculiX, FEBio) from given hyperelastic model parameters.
 
-``params`` are in the Abaqus/CalculiX convention (as fit_curves returns them); the card is converted to
-the target code's convention and states the conversion, units, manual reference and verification status
-in its header. ``format``: abaqus, ansys, comsol, lsdyna, calculix, febio. Optional Prony series:
-normalized ``prony_g`` and ``prony_tau`` (g_inf = 1 - sum g); ``basis`` says whether the hyperelastic
-params describe the long-term (equilibrium) or the instantaneous response.
+Use after fit_curves (pass its ``model`` and ``params``), or for parameters from a paper or datasheet (check
+them first with check_stability). ``params`` use the Abaqus/CalculiX convention; the card is converted to
+the target code and its header states the conversion, units, manual reference and verification status.
+``format``: abaqus, ansys, comsol, lsdyna, calculix, febio. ``units``: e.g. "MPa, mm, s" (COMSOL unit tags
+follow it). Optional viscoelasticity: normalized Prony terms ``prony_g`` and ``prony_tau`` (g_inf = 1 - sum
+g); ``basis``: "long_term" or "instantaneous" (which response the hyperelastic params describe).
+Example: {"model": "ogden1", "params": {"mu1": 0.03, "alpha1": 2.5}, "format": "abaqus", "units": "MPa, mm, s"}.
+Returns the card text and the Drucker-stable ranges.
 
 ### check_stability(model: 'str', params: 'Dict[str, float]', stretch_min: 'float' = 0.1, stretch_max: 'float' = 10.0) -> 'Dict[str, Any]'
 
-Drucker stability of a hyperelastic model in uniaxial, equibiaxial and pure-shear tension/compression.
+Check whether hyperelastic parameters are physically stable (Drucker) in tension, compression, biaxial and shear.
 
-Use before trusting any parameter set (e.g. from a datasheet or a paper). ``params`` in the Abaqus
-convention, e.g. {"C10": 0.3, "C01": 0.05} for mooney_rivlin2 or {"mu1":..,"alpha1":..} for ogden1.
-Returns, per mode, the stable stretch interval around 1 and whether the whole range is stable.
+Use before trusting a parameter set from a paper, a datasheet or another tool: an unstable Mooney-Rivlin or
+Ogden set makes FE runs fail far from the test data. ``params`` in the Abaqus convention; the answer lists
+``parameter_names`` if they are wrong. Examples: {"model": "mooney_rivlin2", "params": {"C10": 0.3,
+"C01": -0.05}}; {"model": "ogden1", "params": {"mu1": 0.4, "alpha1": 2.0}, "stretch_max": 5}.
+Returns per mode (uniaxial, equibiaxial, pure_shear) the stable stretch interval around 1 and whether the
+whole range stretch_min..stretch_max is stable, plus the initial shear modulus.
 
 
 
@@ -93,8 +112,8 @@ Returns, per mode, the stable stretch interval around 1 and whether the whole ra
 
 elastocard fits hyperelastic and viscoelastic models to your stress–strain data and checks that the fit is stable. It then writes the material card for your FE code. It ships with a small library of openly licensed test data, and an AI agent can drive it through an MCP server.
 
-- **Fit:** Neo-Hookean, Mooney-Rivlin (2/3/5), Yeoh, Ogden (N = 1–3), Arruda-Boyce, Gent; Hyperfoam (N = 1–3) for compressible foams. Prony series for relaxation. One or several test modes: uniaxial (tension and compression), equibiaxial, pure shear. With several models, one rule picks the card: the fewest parameters within 10 % of the best error among stable, well-conditioned fits.
-- **Input checks:** percent strain given as stretch, compression entered as positive stress, true instead of nominal stress, mixed stress units, decimal commas: each is converted, flagged or refused with a message saying what to fix.
+- **Fit:** Neo-Hookean, Mooney-Rivlin (2/3/5), Yeoh, Ogden (N = 1–3), Arruda-Boyce, Gent; Hyperfoam (N = 1–3) for compressible foams. Prony series for relaxation. One or several test modes: uniaxial (tension and compression), equibiaxial, pure shear. With several models, one rule picks the card: the fewest parameters within 10 % of the best error among fits that are stable, well-conditioned (no cancelling terms, no parameter on its fit bound) and match the data's initial stiffness to 15 % (a Neo-Hookean fit to the points with stretch 0.8–1.3). When no fit qualifies, there is no recommended card and each fit says why.
+- **Input checks:** percent strain given as stretch, compression entered as positive stress, true instead of nominal stress, mixed stress units, decimal commas: each is converted, flagged or refused with a message saying what to fix. One thing cannot be detected: true stress given as nominal. Flexible models fit both equally well (true stress of an Ogden material, sigma = lambda P, is again Ogden-like), so the fit error gives no signal and the moduli come out too high. Say which it is with a `true stress` / `nominal stress` CSV header, `--stress`, or `stress_measure`.
 - **Check:** error per test mode, and Drucker stability over stretch 0.1–10 in all three modes, not only where you have data. You get a warning when a fit rests on a single mode.
 - **Export:** Abaqus (`*HYPERELASTIC`, `*HYPERFOAM`, `*VISCOELASTIC`), Ansys MAPDL (`TB,HYPER`, `TB,PRONY`), COMSOL (parameter file with unit tags), LS-DYNA (`*MAT_HYPERELASTIC_RUBBER`, `*MAT_OGDEN_RUBBER`), CalculiX, FEBio. Each card header names the manual section it follows, the conversion applied, the units, the Drucker-stable range and how far the format has been verified (table below).
 - **Verify:** for CalculiX, `elastocard check` runs the exported card on one element (uniaxial, equibiaxial, pure shear; tension and compression) and compares the stress with the fit. All supported models and all library cards agree to better than 0.1 %.
@@ -110,11 +129,11 @@ pip install -e ".[library]"
 ```
 
 ```python
-import yaml
 from elastocard import TestCurve, fit
+from elastocard.library import load_entry
 
-# Treloar's classic natural-rubber data: uniaxial, equibiaxial and pure shear
-d = yaml.safe_load(open("library/natural-rubber-treloar-1944.yaml", encoding="utf-8"))
+# Treloar's classic natural-rubber data (ships with the package): uniaxial, equibiaxial and pure shear
+d = load_entry("natural-rubber-treloar-1944")
 curves = [TestCurve(t["mode"], t["stretch"], t["stress"]) for t in d["tests"]]
 
 res = fit(curves, "ogden3")
@@ -141,6 +160,12 @@ elastocard fit uniaxial:examples/data/dragon_skin_30_tension.csv uniaxial:exampl
 ```
 
 With `-m all`, every model is fitted and compared on error and stability, and the recommended one is marked. Errors are relative to each curve's maximum stress (`--error relative` gives pointwise errors).
+
+## Remote MCP server (no install)
+
+`elastocard-mcp --http` serves the same tools over streamable HTTP at `/mcp`, and as plain JSON at `/api/v1/<tool>`, so an agent can connect by URL. `deploy/hf-space/` builds it as a Docker container (for example a free Hugging Face Space). The hosted server has limits that keep it light: 6 curves of 200 points and 10 s per fit, and 30 requests per minute per client. Installed locally, there are no limits.
+
+**Privacy.** The hosted server keeps anonymous, aggregate counters only: per day, the number of calls and errors per tool, and which known MCP client connected (a fixed label such as "claude" or "cursor"; any other client name counts as "other", so no text chosen by a client is ever stored or shown). It stores no IP addresses, no request contents and no results. The counts are public at `/stats`. The rate limiter holds a salted hash of the caller's address in memory for one minute and never writes it anywhere. **The pip package has no telemetry**: installed locally, elastocard sends nothing and records nothing.
 
 ## Why another fitting tool?
 - **Stability is checked, not assumed.** A Mooney-Rivlin or Ogden fit that looks good on uniaxial data can turn unstable in biaxial or shear loading, and your FE run then fails or gives nonsense far from the test data. elastocard checks the Drucker condition over a wide stretch range in all three modes. When the best fit is unstable, it reports this and prefers a stable fit.
@@ -173,7 +198,7 @@ All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources liste
 
 | Format | Status | Basis |
 |---|---|---|
-| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73; `*HYPERFOAM` sec. 7.74) |
+| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73; `*HYPERFOAM` sec. 7.74). Use 2.24 for foam cards: Ubuntu's packaged 2.21 stopped without a message on a one-term `*HYPERFOAM` card in our tests |
 | Ansys MAPDL | manual-checked | TBDATA orders and energy formulas (incl. `TB,HYPER,,,,FOAM`) read from the 2025 R2 Material and Theory References. The Theory Reference gives 19/7050 for the 4th Arruda-Boyce coefficient (others: 19/7000); the stress difference is < 0.2 % for λL ≥ 2, λ ≤ 4. `TB,PRONY` data order (a_i, τ_i, relative to the instantaneous moduli) confirmed |
 | COMSOL | manual-checked | parameter names and Storakers foam form from the 6.3 documentation; Ogden normalization from COMSOL's own published stress formula. Viscoelastic branches: the parent material is the long-term response, energy factors β_m = g_m/g_∞ (confirmed) |
 | Abaqus | **unverified** | syntax identical to the run-checked CalculiX card (CalculiX follows Abaqus), but no Abaqus manual or licence was available to us |
@@ -183,7 +208,7 @@ All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources liste
 If you have Abaqus, LS-DYNA or FEBio, running `elastocard export <format> --entry natural-rubber-treloar-1944` through a one-element test and reporting the result is the most useful contribution right now.
 
 ## Status
-v0.2 (in progress): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
+v0.1.0 (first public release, in preparation): fitting incl. hyperfoam, Prony series, Drucker stability, per-mode errors, input checks, exporters for six codes, CalculiX checks, the 30-entry library with fitted cards, and the MCP server all work. Not included: anisotropy, Mullins effect, hysteresis. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence and citation
 Code: Apache-2.0. Library data: from the original authors under their licences (CC BY 4.0; the NIST foam entry under the NIST data licence, public domain in the US); each entry contains the required attribution. If you use a library entry, please cite the original dataset given in that entry.
@@ -379,7 +404,7 @@ Compiled 9 Dec 2026 for the elastocard library (v0.1), extended the same day for
 |---|---|
 | Wang (2020), PU foam sensor data, Zenodo 4134881 (CC-BY-4.0) | Force–displacement only; specimen geometry is only in the paywalled IEEE paper, so no stress can be computed. |
 | Skleničková et al. (2025), aliphatic PU foams, Zenodo 23689334 (CC-BY-4.0) | Tensile file holds summary values (modulus, strength), not curves. |
-| Marechal & Lindenroth, *Soft Robotics Materials Database* (GitHub; Zenodo 3931808) | ODbL-1.0 / DbCL-1.0: share-alike for derived databases, which conflicts with an Apache-2.0 library. Could be offered as a separate download with an ODbL notice; the Lead/user decides. |
+| Marechal & Lindenroth, *Soft Robotics Materials Database* (GitHub; Zenodo 3931808) | ODbL-1.0 / DbCL-1.0: share-alike for derived databases, which conflicts with an Apache-2.0 library. Could be offered as a separate download with an ODbL notice. |
 | HyperData.jl (Treloar, Yohsuke, Meunier, Mai sets) | Licence of the data files not verified. |
 | Kawabata et al. (1981), biaxial natural rubber | No openly licensed copy found. |
 | Vendor datasheets (Smooth-On and others) | Copyrighted; not reproduced. Product names appear only to identify the tested material. |

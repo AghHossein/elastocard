@@ -7,7 +7,7 @@ authors:
     given-names: Hossein
     # orcid: https://orcid.org/XXXX-XXXX-XXXX-XXXX   (add before the Zenodo release)
 repository-code: "https://github.com/AghHossein/elastocard"
-url: "https://aghhossein.github.io/elastocard/"
+url: "https://github.com/AghHossein/elastocard"
 license: Apache-2.0
 version: 0.1.0
 date-released: "2026-12-31"  # set on release
