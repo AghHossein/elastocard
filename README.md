@@ -90,7 +90,7 @@ All data is CC BY 4.0 (the NIST foam: NIST data licence), from the sources liste
 
 | Format | Status | Basis |
 |---|---|---|
-| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73; `*HYPERFOAM` sec. 7.74) |
+| CalculiX | run-checked | one-element runs in CalculiX 2.24 agree with the fit to < 1e-3 (manual v2.21, sec. 7.73; `*HYPERFOAM` sec. 7.74). Use 2.24 for foam cards: Ubuntu's packaged 2.21 stopped without a message on a one-term `*HYPERFOAM` card in our tests |
 | Ansys MAPDL | manual-checked | TBDATA orders and energy formulas (incl. `TB,HYPER,,,,FOAM`) read from the 2025 R2 Material and Theory References. The Theory Reference gives 19/7050 for the 4th Arruda-Boyce coefficient (others: 19/7000); the stress difference is < 0.2 % for λL ≥ 2, λ ≤ 4. `TB,PRONY` data order (a_i, τ_i, relative to the instantaneous moduli) confirmed |
 | COMSOL | manual-checked | parameter names and Storakers foam form from the 6.3 documentation; Ogden normalization from COMSOL's own published stress formula. Viscoelastic branches: the parent material is the long-term response, energy factors β_m = g_m/g_∞ (confirmed) |
 | Abaqus | **unverified** | syntax identical to the run-checked CalculiX card (CalculiX follows Abaqus), but no Abaqus manual or licence was available to us |
